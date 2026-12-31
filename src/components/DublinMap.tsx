@@ -11,6 +11,8 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet'
+import { ExploreLayer } from './ExploreLayer'
+import type { Explorer } from '../lib/explore'
 import { overviewLabelAnchors } from '../data/labelAnchors'
 import { districtMetaById } from '../lib/districtUtils'
 import { formatCoordinates } from '../lib/coordinateSearch'
@@ -40,6 +42,7 @@ const DUBLIN_ZOOM = 11
 const CONTEXT_MENU_COPY_RESET_MS = 1400
 
 type DublinMapProps = {
+  explorer: Explorer
   data: PostalFeatureCollection | null
   daftShortlist: DaftShortlistItem[]
   focusRequest: FocusRequest | null
@@ -412,6 +415,7 @@ function buildTransportStyle(feature?: GeoJSON.Feature): PathOptions {
 }
 
 export function DublinMap({
+  explorer,
   data,
   daftShortlist,
   focusRequest,
@@ -910,7 +914,8 @@ export function DublinMap({
           ))}
         </Pane>
 
-        {focusRequest?.kind === 'subarea' || focusRequest?.kind === 'coordinates' ? (
+        {explorer.active && <ExploreLayer e={explorer} />}
+        {!explorer.active && (focusRequest?.kind === 'subarea' || focusRequest?.kind === 'coordinates') ? (
           <CircleMarker
             center={focusRequest.coordinates}
             pathOptions={{

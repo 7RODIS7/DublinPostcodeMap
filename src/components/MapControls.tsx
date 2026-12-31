@@ -11,7 +11,7 @@ import {
   ratingMetricOrder,
 } from '../lib/districtRatings'
 import { lifestyleTagDescriptions, lifestyleTagLabels } from '../data/districtTags'
-import type { DistrictDaftRentLink } from '../lib/daft'
+import { daftSearches } from '../lib/daft'
 import { createCoordinateGoogleMapsUrl } from '../lib/googleMaps'
 import { getUserPointIconDefinition } from '../lib/userPoints'
 import type {
@@ -24,6 +24,7 @@ import type {
 } from '../types/districts'
 
 type MapControlsProps = {
+  exploring: boolean
   focusNonce?: number
   districtCount: number
   isSidebarOpen: boolean
@@ -42,7 +43,8 @@ type MapControlsProps = {
   onTransportToggle: (layerKey: TransportLayerKey) => void
   onToggleSidebar: () => void
   selectedDistrict: DistrictWithSubareas | null
-  selectedDistrictDaftRentLink: DistrictDaftRentLink | null
+  localListings: DaftShortlistItem[]
+  onListing: (id: string) => void
   selectedDistrictGoogleMapsUrl: string | null
   selectedDaftItem: DaftShortlistItem | null
   selectedSavedPoint: UserSavedPoint | null
@@ -130,6 +132,7 @@ function ToolbarIcon({
 }
 
 export function MapControls({
+  exploring,
   focusNonce,
   districtCount,
   isSidebarOpen,
@@ -145,7 +148,8 @@ export function MapControls({
   onTransportToggle,
   onToggleSidebar,
   selectedDistrict,
-  selectedDistrictDaftRentLink,
+  localListings,
+  onListing,
   selectedDistrictGoogleMapsUrl,
   selectedDaftItem,
   selectedSavedPoint,
@@ -164,7 +168,9 @@ export function MapControls({
   const selectedSavedPointIcon = selectedSavedPoint
     ? getUserPointIconDefinition(selectedSavedPoint.icon)
     : null
-  const rent = selectedDistrict && selectedDistrictDaftRentLink
+  const [town, setTown] = useState('')
+  const searches = selectedDistrict ? daftSearches(selectedDistrict) : []
+  const rent = searches.find(option => option.targetName === town) ?? searches[0]
   const daftUrl = selectedDaftItem?.daftUrl ?? rent?.url
   const daftLabel = selectedDaftItem
     ? `Open ${selectedDaftItem.title} on Daft.ie`
@@ -182,15 +188,20 @@ export function MapControls({
   const selectedDistrictTier = selectedDistrict ? getOverallGrade(selectedDistrict.ratings) : null
 
   useEffect(() => {
+    if (exploring) {
+      setOpenPanel(null)
+      return
+    }
     if (!selectedDistrict && !selectedSavedPoint && !selectedDaftItem) {
       setOpenPanel((current) => current === 'selection' ? null : current)
       return
     }
 
+    setTown('')
     setExpanded(false)
     setIsLegendOpen(false)
     setOpenPanel('selection')
-  }, [focusNonce, selectedDaftItem, selectedDistrict, selectedSavedPoint])
+  }, [exploring, focusNonce, selectedDaftItem, selectedDistrict, selectedSavedPoint])
 
   function handleCoordinateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -234,6 +245,7 @@ export function MapControls({
               aria-label="Toggle selection panel"
               aria-expanded={openPanel === 'selection'}
               data-active={openPanel === 'selection'}
+              hidden={exploring}
               data-testid="selection-toggle"
               onClick={() =>
                 setOpenPanel((current) => (current === 'selection' ? null : 'selection'))
@@ -448,6 +460,29 @@ export function MapControls({
                       ))}
                     </div>
                   </div>
+
+                  {rent && (
+                    <div className="housing">
+                      <div className="housing-row">
+                        <b>Daft</b>
+                        {searches.length > 1 ? (
+                          <select aria-label="Daft location" value={rent.targetName} onChange={e => setTown(e.target.value)}>
+                            {searches.map(option => <option key={option.url} value={option.targetName}>
+                              {option.targetName.replace(', Dublin', '')}
+                            </option>)}
+                          </select>
+                        ) : <span>{rent.targetName.replace(', Dublin', '')}</span>}
+                        <a target="_blank" rel="noreferrer" href={rent.url}>Rent ↗</a>
+                        <a target="_blank" rel="noreferrer" href={rent.buy}>Buy ↗</a>
+                      </div>
+                      {selectedDistrict.zoneType === 'routing-key' &&
+                        <small>Town search · approximate match for {selectedDistrict.shortName}</small>}
+                      {localListings.length > 0 && <details>
+                        <summary>{localListings.length} saved in {selectedDistrict.shortName}</summary>
+                        {localListings.map(item => <button key={item.id} onClick={() => onListing(item.id)}>{item.title}</button>)}
+                      </details>}
+                    </div>
+                  )}
 
                   <p className="selection-card__summary">{selectedDistrict.ratings.summary}</p>
 

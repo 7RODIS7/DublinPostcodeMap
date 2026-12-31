@@ -1,0 +1,104 @@
+.app-shell[data-exploring="true"] .toolbar-button[hidden],
+.app-shell[data-exploring="true"] > .sidebar:not(.explore) { display: none; }
+
+.explore-entry, .explore-header, .explore-actions, .housing-row, .explore-count {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.explore-entry {
+  margin-top: 9px;
+  padding: 3px;
+  border-radius: 16px;
+  background: #e6eee9;
+}
+.explore-entry button, .explore button, .explore a, .housing a, .housing button, .housing summary {
+  border: 0;
+  background: #e3f0e9;
+  color: #155346;
+  border-radius: 14px;
+  padding: 7px 10px;
+  font: 800 0.78rem/1.45 'Manrope', sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.explore-entry button { flex: 1; background: #fffdf9; }
+.explore-entry button::before { content: '⌖'; margin-right: 7px; font-size: 15px; }
+.explore-entry button + button::before { content: '↝'; }
+.explore-header { padding: 12px; border-bottom: 1px solid var(--border); }
+.explore-header button { flex: 1; padding-inline: 5px; }
+.explore { overflow: hidden; background: #fbfaf6; }
+.explore-body, .explore-detail, .housing {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.explore-body { overflow: auto; padding: 14px; overscroll-behavior: contain; }
+.explore-body > *, .housing { flex-shrink: 0; }
+.explore-actions { flex-wrap: wrap; }
+.explore-count { justify-content: space-between; flex-wrap: wrap; }
+.explore-count button, .explore small a { background: transparent; padding: 0; text-decoration: underline; }
+.explore small, .housing small { color: #566860; font-weight: 650; font-size: 0.73rem; }
+.explore input, .explore select, .housing select {
+  min-width: 0;
+  flex: 1;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: white;
+  padding: 8px;
+  color: #162f2b;
+  font: inherit;
+  font-weight: 700;
+}
+.explore input { flex: none; }
+.explore .explore-result, .explore-detail {
+  display: grid;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: #162e2b;
+  border-radius: 16px;
+}
+.explore-result b, .explore-detail strong { font-size: 0.94rem; }
+.explore-detail p { margin: 0; }
+.explore button[aria-pressed="true"], .explore button:hover, .explore-entry button:hover,
+.housing a:hover, .explore-actions a:hover { background: #146451; color: white; }
+.explore-result:hover small { color: white; }
+.housing { gap: 4px; background: #f0f5ef; border-radius: 14px; padding: 7px 9px; }
+.housing-row { flex-wrap: wrap; }
+.housing-row select, .housing-row span { flex: 1; min-width: 78px; font-size: 0.77rem; }
+.housing-row select { padding: 5px 2px; }
+.housing a { background: #fff; padding: 6px 8px; }
+.housing summary, .housing button { background: none; padding: 3px; text-align: left; }
+.housing button { display: block; text-decoration: underline; }
+.explore-pin, .walk-arrow {
+  display: grid;
+  place-items: center;
+  font: 800 13px 'Manrope', sans-serif;
+  background: #075b53;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #143c3740;
+}
+.explore-pin--selected { background: #a44220; }
+.walk-arrow { background: white; color: #075b53; border: 0; }
+.explore .explore-count button:hover { color: #0c4038; background: transparent; }
+@media (max-width: 600px) {
+  .selection-card__head--stacked { gap: 4px; }
+  .selection-card__tags { gap: 3px; }
+  .selection-card__tags .lifestyle-pill, .selection-card__tags .grade-pill,
+  .selection-card__tags .selection-card__code { font-size: 0.66rem; padding: 3px 6px; }
+  .explore-header { padding: 6px 9px; }
+  .explore-body { padding: 9px; }
+  .explore-entry { margin-top: 4px; }
+  .explore-entry button { padding: 4px; }
+  .housing { padding: 6px; }
+  .housing-row { gap: 4px; }
+  .housing-row a { padding-inline: 5px; }
+}

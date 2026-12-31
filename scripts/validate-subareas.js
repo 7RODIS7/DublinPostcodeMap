@@ -142,7 +142,39 @@ if (featureById.size !== 34 || Object.keys(facts.byId).length !== featureById.si
 for (const anchor of anchors) {
   if (facts.byId[anchor.districtId]?.code !== anchor.name) invalid.push('Unmatched routing key ' + anchor.name)
 }
-const checkpoints = [...located, ...greenPlaces, ...validationCheckpoints, ...anchors, ...overview]
+const catalogue = JSON.parse(fs.readFileSync('public/data/explore.json', 'utf8'))
+const { module: { categories, walks } } = await runnerImport('./src/lib/explore.ts', { configFile: false })
+const byId = new Map(catalogue.places.map(place => [place.id, place]))
+if (byId.size !== catalogue.places.length) invalid.push('Duplicate place ID')
+for (const kind of Object.keys(categories)) {
+  if (!catalogue.places.some(p => p.kind === kind)) invalid.push('Missing category ' + kind)
+}
+for (const p of catalogue.places) {
+  if (!p.name || !p.id || !categories[p.kind] || ['private', 'no', 'residents'].includes(p.access)) {
+    invalid.push('Invalid place ' + p.id)
+  }
+  if (p.park && byId.get(p.park)?.kind !== 'park') invalid.push('Missing parent park ' + p.park)
+}
+for (const walk of walks) {
+  const { line, areas, km } = catalogue.walks[walk.id]
+  if (!line.length || !areas.length || !Number.isFinite(km)) invalid.push('Missing route ' + walk.id)
+  let length = 0
+  for (const [i, pt] of line.entries()) {
+    if (!pt.every(Number.isFinite) || !areas.some(id => pointInGeometry(pt, featureById.get(id).geometry))) {
+      invalid.push('Unexpected route point ' + walk.id + ' ' + i)
+    }
+    if (i) {
+      const step = Math.hypot((pt[0] - line[i - 1][0]) * 111.3, (pt[1] - line[i - 1][1]) * 66.5)
+      if (step > 0.3) invalid.push('Route gap ' + walk.id)
+      length += step
+    }
+  }
+  if (Math.abs(length - km) > 0.1 || (walk.start === walk.finish) !== (String(line[0]) === String(line.at(-1)))) {
+    invalid.push('Check length or endpoints of ' + walk.id)
+  }
+}
+const destinations = catalogue.places.map(p => ({ name: p.name, coordinates: p.point, districtId: p.area }))
+const checkpoints = [...destinations, ...located, ...greenPlaces, ...validationCheckpoints, ...anchors, ...overview]
 
 for (const checkpoint of checkpoints) {
   const feature = featureById.get(checkpoint.districtId)
@@ -190,5 +222,5 @@ if (invalid.length > 0) {
 }
 
 console.log(
-  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} land and ${outsideCoast.length} offshore checkpoints plus ${anchors.length} default and ${overview.length} overview label anchors against ${geojson.features.length} postal areas.`,
+  `Validated ${destinations.length} destinations, ${walks.length} walks, ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} land and ${outsideCoast.length} offshore checkpoints plus ${anchors.length} default and ${overview.length} overview label anchors against ${geojson.features.length} postal areas.`,
 )

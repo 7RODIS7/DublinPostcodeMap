@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ExplorePanel } from './components/ExplorePanel'
+import { useExplore } from './lib/explore'
 import { DistrictSidebar } from './components/DistrictSidebar'
 import { DublinMap } from './components/DublinMap'
 import { MapControls } from './components/MapControls'
@@ -7,12 +9,12 @@ import { greenPlaces } from './data/greenPlaces'
 import { districtLifestyleTagsById } from './data/districtTags'
 import { districtSubareas } from './data/subareas'
 import { isCoordinatePair } from './lib/coordinateSearch'
-import { createDistrictDaftRentLink } from './lib/daft'
 import { normalizePostalFeatureCollection } from './lib/districtUtils'
 import {
   estimateGoogleMapsZoom,
   findFeatureAtPoint,
   getBoundsCenter,
+  pointInGeometry,
   getFeatureFocusBounds,
 } from './lib/geo'
 import { createDistrictGoogleMapsUrl } from './lib/googleMaps'
@@ -391,6 +393,7 @@ export default function App() {
   }
 
   function handleDistrictSelect(districtId: string, anchor?: [number, number]) {
+    explore.close()
     setSelectedSavedPointId(null)
     setSelectedDaftItemId(null)
 
@@ -428,6 +431,7 @@ export default function App() {
   }
 
   function handleResetView() {
+    explore.close()
     setSelectedSavedPointId(null)
     setSelectedDaftItemId(null)
     setFocusRequest((previous): FocusRequest => ({
@@ -440,6 +444,7 @@ export default function App() {
     coordinates: [number, number]
     zoom?: number
   }) {
+    explore.close()
     setSelectedSavedPointId(null)
     setSelectedDaftItemId(null)
     setFocusRequest((previous): FocusRequest => ({
@@ -544,6 +549,7 @@ export default function App() {
   }
 
   function handleSavedPointSelect(pointId: string) {
+    explore.close()
     const savedPoint = savedPoints.find((point) => point.id === pointId)
 
     if (!savedPoint) {
@@ -611,6 +617,7 @@ export default function App() {
   }
 
   function handleDaftItemSelect(itemId: string) {
+    explore.close()
     const item = daftShortlist.find((candidate) => candidate.id === itemId)
 
     if (!item) {
@@ -730,13 +737,22 @@ export default function App() {
           }
         : undefined)
     : null
-  const selectedDistrictDaftRentLink = selectedDistrict
-    ? createDistrictDaftRentLink(selectedDistrict)
-    : null
+  const origin = focusRequest && 'coordinates' in focusRequest ? focusRequest.coordinates
+    : focusRequest?.kind === 'district' ? focusRequest.anchor : undefined
+  const explore = useExplore(selectedDistrictId, origin, setStorageError)
+  function showExplore(tab: 'walks' | 'places') {
+    setIsSidebarOpen(true)
+    explore.open(tab, origin ? 'near' : tab === 'walks' ? '' : selectedDistrictId ?? '')
+  }
+  const localListings = useMemo(() => selectedDistrictFeature
+    ? daftShortlist.filter(item => pointInGeometry(item.coordinates, selectedDistrictFeature.geometry))
+    : [], [selectedDistrictFeature, daftShortlist])
 
   return (
-    <main className="app-shell" data-sidebar-open={isSidebarOpen} data-testid="app-shell">
+    <main className="app-shell" data-sidebar-open={isSidebarOpen || explore.active} data-exploring={explore.active} data-testid="app-shell">
+      {explore.active && <ExplorePanel e={explore} />}
       <DistrictSidebar
+        onExplore={showExplore}
         daftShortlist={daftShortlist}
         districts={visibleDistricts}
         isOpen={isSidebarOpen}
@@ -773,9 +789,10 @@ export default function App() {
             </div>
           )}
           <MapControls
+            exploring={explore.active}
             focusNonce={focusRequest?.nonce}
             districtCount={visibleDistricts.length}
-            isSidebarOpen={isSidebarOpen}
+            isSidebarOpen={isSidebarOpen || explore.active}
             labelMode={districtLabelMode}
             onCoordinateFocus={handleCoordinateFocus}
             onResetView={handleResetView}
@@ -788,7 +805,8 @@ export default function App() {
             onTransportToggle={handleTransportToggle}
             onToggleSidebar={() => setIsSidebarOpen((current) => !current)}
             selectedDistrict={selectedDistrict}
-            selectedDistrictDaftRentLink={selectedDistrictDaftRentLink}
+            localListings={localListings}
+            onListing={handleDaftItemSelect}
             selectedDistrictGoogleMapsUrl={selectedDistrictGoogleMapsUrl}
             selectedDaftItem={selectedDaftItem}
             selectedSavedPoint={selectedSavedPoint}
@@ -799,6 +817,7 @@ export default function App() {
           />
 
           <DublinMap
+            explorer={explore}
             data={postalData}
             daftShortlist={daftShortlist}
             focusRequest={focusRequest}
@@ -814,8 +833,8 @@ export default function App() {
             onSavedPointSelect={handleSavedPointSelect}
             onDaftItemSelect={handleDaftItemSelect}
             onGreenPlaceSelect={handleGreenPlaceSelect}
-            showGreenPlaces={showGreenPlaces}
-            showDistrictLabels={showDistrictLabels}
+            showGreenPlaces={showGreenPlaces && !explore.active}
+            showDistrictLabels={showDistrictLabels && !explore.active}
             savedPoints={savedPoints}
             transportData={transportData}
             transportVisibility={transportVisibility}

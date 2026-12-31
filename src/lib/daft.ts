@@ -7,8 +7,9 @@ type DaftRentTarget = {
   targetName: string
 }
 
-export type DistrictDaftRentLink = {
+export type DaftSearch = {
   url: string
+  buy: string
   targetName: string
 }
 
@@ -71,25 +72,24 @@ function slugifyDaftPathSegment(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export function createDistrictDaftRentLink(
-  district: Pick<DistrictMetadata, 'id' | 'name' | 'zoneType'>,
-): DistrictDaftRentLink | null {
-  if (district.zoneType === 'legacy-district') {
-    const slug = `${slugifyDaftPathSegment(district.name)}-dublin`
+const alternatives: Record<string, string[]> = {
+  'routing-a94': ['Stillorgan', 'Mount Merrion', 'Booterstown', 'Monkstown'],
+  'routing-a96': ['Dalkey', 'Killiney', 'Glenageary', 'Sandycove', 'Glasthule'],
+  'routing-k36': ['Donabate', 'Portrane'],
+  'routing-k67': ['Kinsealy'],
+}
 
-    return {
-      url: `${DAFT_BASE_URL}/property-for-rent/${slug}`,
-      targetName: district.name,
-    }
-  }
-
-  const target = routingKeyRentTargetsById[district.id]
-  if (!target) {
-    return null
-  }
-
-  return {
-    url: `${DAFT_BASE_URL}/property-for-rent/${target.slug}`,
-    targetName: target.targetName,
-  }
+export function daftSearches(district: Pick<DistrictMetadata, 'id' | 'name' | 'zoneType'>): DaftSearch[] {
+  const primary = district.zoneType === 'legacy-district'
+    ? { slug: `${slugifyDaftPathSegment(district.name)}-dublin`, targetName: district.name }
+    : routingKeyRentTargetsById[district.id]
+  if (!primary) return []
+  const towns = (alternatives[district.id] ?? []).map(name => ({
+    slug: `${slugifyDaftPathSegment(name)}-dublin`, targetName: name + ', Dublin',
+  }))
+  return [primary, ...towns].map(({ slug, targetName }) => ({
+    targetName,
+    url: `${DAFT_BASE_URL}/property-for-rent/${slug}`,
+    buy: `${DAFT_BASE_URL}/property-for-sale/${slug}`,
+  }))
 }

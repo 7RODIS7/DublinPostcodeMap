@@ -106,6 +106,31 @@ npm run validate:subareas
 
 For a full pairwise overlap and seam check run `python scripts/validate-coverage.py` with Shapely 2.1 or later and GEOS 3.12 or later. This check also preserves four source cutouts in D13.
 
+## Places, walks and housing
+
+Choose **Places** in the sidebar for the full list, then narrow it by district or category. Select a coordinate or saved point first for the 3 km filter and approximate straight-line distances. Pins represent mapped locations, sometimes inside a site. Check access and entrances before visiting. Named parks and gardens are a selection. Playground names may use a nearby street. Some parks have separate sections in different districts. There is no imported review score. The Maps link searches for reviews externally.
+
+**Walks** shows a small selection of signed loops and a station-to-bus segment. Share a walk or public place filters with **Copy link**. Saved IDs stay in this browser. Check the operator and [TFI planner](https://www.journeyplanner.transportforireland.ie/journey-planner) before travel. The paths are for planning and have no live closure feed. The Summit segment follows the blue loop to the bus stops. That segment and the Tymon timing are estimates. See [Fingal](https://www.fingal.ie/directory/amenities/open-space/howth-head-walks), [Sport Ireland Cliff Path](https://www.sportireland.ie/outdoors/walking/trails/howth-cliff-path-loop), [Tramline](https://www.sportireland.ie/outdoors/walking/trails/howth-tramline-loop) and [Tymon Park](https://sdcc.ie/en/services/sport-and-recreation/parks/tymon-park.html).
+
+In **Selection**, Daft searches open in a separate tab. Choose Rent or Buy and, where offered, a town. Town results approximate a routing key. Apply price and bedroom filters on Daft. Saved matches use the pin's position inside the postal outline. Private notes and pin coordinates stay out of these links.
+
+### Refresh the optional catalogue
+
+The [prepared layer](public/data/explore.json) includes adapted data from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), [Dublin City Council parks](https://data.smartdublin.ie/dataset/parks-gardens-and-public-spaces-dcc) and [Dún Laoghaire-Rathdown County Council playgrounds](https://data.smartdublin.ie/dataset/playgrounds-dlr) under CC BY. The snapshot date is the OSM data date. Coverage and source dates vary by category. Council points are matched by name, distance or containment. The preparation step filters restricted sites, merges likely duplicates, assigns representative pins to postal areas and simplifies route lines.
+
+Save the council GeoJSON files as `parks-gardens-and-public-spaces-dcc.geojson` and `playgrounds-dlr.geojson` in `data/raw/discover/`. Run these Overpass queries separately and store their JSON responses in the same directory.
+
+```text
+// places.json
+[out:json][timeout:60];(nwr["leisure"~"^(playground|park|garden|golf_course)$"](53.18,-6.59,53.67,-5.98);nwr["amenity"="cinema"](53.18,-6.59,53.67,-5.98);nwr["shop"="mall"](53.18,-6.59,53.67,-5.98););out geom;
+// streets.json
+[out:json][timeout:60];nwr["leisure"="playground"](53.18,-6.59,53.67,-5.98)->.pg;way(around.pg:180)["highway"~"^(residential|tertiary|secondary|living_street|unclassified)$"]["name"];out geom;
+// routes.json
+[out:json][timeout:60];rel(id:10813065,7133665,7136521,7142348,10812998);out geom;
+```
+
+With npm dependencies installed and Shapely 2.1+, run `python scripts/prepare-explore.py` and `npm run validate:subareas`. Review counts, duplicates, route endpoints and the place and walking details before publishing. The static route notes in `src/lib/explore.ts` need separate review against operator notices, OSM way tags and the current transport timetable. The catalogue loads only when requested.
+
 ## Testing
 ```bash
 npm run validate:subareas

@@ -69,6 +69,7 @@ const TIER_SCORE_PRESETS = [
 ] as const
 
 type DistrictSidebarProps = {
+  onExplore: (tab: 'places' | 'walks') => void
   daftShortlist: DaftShortlistItem[]
   districts: DistrictWithSubareas[]
   isOpen: boolean
@@ -118,6 +119,7 @@ type DistrictSidebarProps = {
 }
 
 export function DistrictSidebar({
+  onExplore,
   daftShortlist,
   districts,
   isOpen,
@@ -659,6 +661,10 @@ export function DistrictSidebar({
           </button>
         </div>
 
+        <div className="explore-entry">
+          <button aria-label="Places" onClick={() => onExplore('places')}>Places</button>
+          <button aria-label="Walks" onClick={() => onExplore('walks')}>Walks</button>
+        </div>
         <div className="sidebar__controls">
           <div id="district-filters" hidden={!filtersOpen}>
             <div className="sidebar__filter-block">
