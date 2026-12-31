@@ -2177,6 +2177,8 @@ button {
   gap: 2px;
   width: 100%;
   height: 100%;
+  padding: 0;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   border-radius: 999px;
   color: #15232b;
@@ -2238,8 +2240,10 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.05rem;
-  padding: 2px 4px;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  line-height: 1;
   border-radius: 999px;
   color: #fffdf8;
   background: #68757d;
@@ -2322,8 +2326,8 @@ button {
   color: #b15d27;
 }
 
-.district-label--micro .district-label__summary { gap: 4px; font-size: 10px; }
-.district-label--micro .district-label__code { font-size: 11px; }
+.district-label--micro .district-label__summary { gap: 5px; font-size: 11px; }
+.district-label--micro .district-label__code { font-size: 12px; }
 .district-label--extended .district-label__code { font-size: 13px; }
 .district-label--extended .district-label__metric-icon { width: 12px; height: 12px; }
 .district-label--extended .district-label__metric-value { font-size: 10px; }

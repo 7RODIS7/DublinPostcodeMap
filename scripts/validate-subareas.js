@@ -117,12 +117,16 @@ const anchors = geojson.features.map(feature => ({
   districtId: feature.properties.id,
   coordinates: getFeatureLabelPlacement(feature).coordinates,
 }))
+const { module: { overviewLabelAnchors } } = await runnerImport('./src/data/labelAnchors.ts', { configFile: false })
+const overview = Object.entries(overviewLabelAnchors).map(([districtId, coordinates]) => ({
+  name: districtId + ' overview', districtId, coordinates,
+}))
 const facts = JSON.parse(fs.readFileSync('src/data/areaFacts.json', 'utf8'))
 if (featureById.size !== 34 || Object.keys(facts.byId).length !== featureById.size) invalid.push('Unexpected area count')
 for (const anchor of anchors) {
   if (facts.byId[anchor.districtId]?.code !== anchor.name) invalid.push('Unmatched routing key ' + anchor.name)
 }
-const checkpoints = [...located, ...greenPlaces, ...validationCheckpoints, ...anchors]
+const checkpoints = [...located, ...greenPlaces, ...validationCheckpoints, ...anchors, ...overview]
 
 for (const checkpoint of checkpoints) {
   const feature = featureById.get(checkpoint.districtId)
@@ -164,5 +168,5 @@ if (invalid.length > 0) {
 }
 
 console.log(
-  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} seam checkpoints plus ${anchors.length} label anchors against ${geojson.features.length} postal areas.`,
+  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} seam checkpoints plus ${anchors.length} default and ${overview.length} overview label anchors against ${geojson.features.length} postal areas.`,
 )

@@ -13,7 +13,7 @@ The app combines:
 
 ## Features
 - Transparent district overlays that keep the basemap readable
-- In Settings, choose Extended for a code, grade and average above six scores. Zoom in to reveal crowded labels and park markers. Tap **?** for layer details.
+- In Settings, choose Extended to show the code, grade and average for every label. At zoom 12 and above each label also shows six scores. Zoom in to reveal crowded labels and park markers. Tap **?** for layer details.
 - Search by short code or routing key, including separate D06 and D6W. Use **Expand** for a larger selection panel on phones.
 - Sidebar search with matching places expanded. Use **Filters** for score, lifestyle and sorting. On short screens the filters start collapsed.
 - Places marked **Area view** focus their district because precise coordinates are unavailable.

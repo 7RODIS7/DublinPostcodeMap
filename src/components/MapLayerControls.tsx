@@ -69,7 +69,7 @@ export function MapLayerControls(props: {
           aria-controls="layer-help" onClick={() => setHelp(!help)}>?</button>
       </div>
       <div id="layer-help" hidden={!help}>
-        Zoom in to reveal crowded labels, all six scores in Extended mode and more parks and walks.
+        Extended shows the code, grade and average. Zoom in for six scores per area and more park markers.
         Rail, Luas and selected bus corridors use NTA schedules. Bus lines show typical routes in each direction.
         The purple dashed line shows the planned MetroLink alignment.
       </div>

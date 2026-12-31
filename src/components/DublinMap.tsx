@@ -11,6 +11,7 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet'
+import { overviewLabelAnchors } from '../data/labelAnchors'
 import { districtMetaById } from '../lib/districtUtils'
 import { formatCoordinates } from '../lib/coordinateSearch'
 import { getDistrictColor } from '../lib/districtColors'
@@ -70,7 +71,7 @@ type DublinMapProps = {
 type MapLabelVariant = 'compact' | 'micro' | 'extended'
 const transportLayerOrder: TransportLayerKey[] = ['bus', 'rail', 'luas', 'metro']
 const labelSizes: Record<MapLabelVariant, [number, number]> = {
-  compact: [40, 24], micro: [78, 22], extended: [150, 44],
+  compact: [40, 24], micro: [82, 28], extended: [150, 46],
 }
 const CONTEXT_MENU_WIDTH = 228
 
@@ -768,27 +769,20 @@ export function DublinMap({
   const districtLabels = useMemo(() => {
     if (!showDistrictLabels || !map) return []
     // Use world pixels so panning never causes the labels to jump.
-    const taken: { x: number; y: number; width: number; height: number }[] = []
+    const taken: { x: number; y: number }[] = []
     const ordered = anchors.filter(a => visibleDistrictIdSet.has(a.id))
     ordered.sort((a, b) => Number(b.id === selectedDistrictId) - Number(a.id === selectedDistrictId))
-    const variants: MapLabelVariant[] = labelMode === 'extended'
-      ? ['extended', 'micro', 'compact']
-      : ['compact']
-    const points = ordered.map(({ point }) => map.project(point, zoom).round())
-    return ordered.flatMap(({ id, point }, index) => {
-      const { x, y } = points[index]
-      const selected = id === selectedDistrictId
-      for (const variant of variants) {
-        const [width, height] = labelSizes[variant]
-        if (taken.some(box => Math.abs(x - box.x) < (width + box.width) / 2 + 3 &&
-            Math.abs(y - box.y) < (height + box.height) / 2 + 2)) continue
-        // Reserve room for nearby centres before using the wide metrics row.
-        if (variant === 'extended' && !selected && points.some((other, j) => j > index &&
-            Math.abs(x - other.x) < 98 && Math.abs(y - other.y) < 36)) continue
-        taken.push({ x, y, width, height })
-        return [{ x, y, width, height, districtId: id, position: point, icon: createDistrictLabelIcon(id, selected, variant) }]
-      }
-      return []
+    // All labels at the same scale show the same information.
+    const variant: MapLabelVariant = labelMode === 'compact' ? 'compact' : zoom >= 12 ? 'extended' : 'micro'
+    const [width, height] = labelSizes[variant]
+    const overview = labelMode === 'extended' && (zoom === 11 || zoom === 12)
+    return ordered.flatMap(({ id, point }) => {
+      const position = overview ? overviewLabelAnchors[id] ?? point : point
+      const { x, y } = map.project(position, zoom).round()
+      if (taken.some(box => Math.abs(x - box.x) < width + 3 && Math.abs(y - box.y) < height + 2)) return []
+      taken.push({ x, y })
+      const icon = createDistrictLabelIcon(id, id === selectedDistrictId, variant)
+      return [{ x, y, width, height, districtId: id, position, icon }]
     })
   }, [map, zoom, anchors, visibleDistrictIdSet, selectedDistrictId, labelMode, showDistrictLabels])
 

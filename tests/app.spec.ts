@@ -663,7 +663,18 @@ test('extended labels and park pins stay separate at three zoom levels', async (
   await page.addInitScript(() => localStorage.setItem('dublin-map:district-label-mode', '"extended"'))
   for (const z of [11, 12, 13]) {
     await page.goto('/?lat=53.32&lng=-6.21&z=' + z)
-    await expect(page.locator('.district-label--extended').first()).toBeVisible()
+    const labels = page.locator('.district-label')
+    await expect(labels).toHaveCount(34)
+    await expect(labels.locator('.district-label__score')).toHaveCount(34)
+    await expect(labels.locator('.district-label__metric')).toHaveCount(z >= 12 ? 34 * 6 : 0)
+    await page.evaluate(() => document.fonts.ready)
+    const padded = await labels.evaluateAll(nodes => nodes.every(node => {
+      const box = node.getBoundingClientRect()
+      const grade = node.querySelector('.district-label__grade')!.getBoundingClientRect()
+      const last = node.lastElementChild!.getBoundingClientRect()
+      return grade.top - box.top >= 5 && box.bottom - last.bottom >= 5
+    }))
+    expect(padded).toBe(true)
     await expect(page.locator('.green-place-marker__pin').first()).toBeVisible()
     const collisions = await page.locator('.district-label,.green-place-marker__pin').evaluateAll(nodes => {
       const boxes = nodes.map(node => node.getBoundingClientRect())
@@ -677,7 +688,7 @@ test('extended labels and park pins stay separate at three zoom levels', async (
   await expect(label.locator('.district-label__summary')).toContainText('D4')
   await expect(label.locator('.district-label__summary .district-label__score')).toBeVisible()
   await expect(label.locator('.district-label__metric')).toHaveCount(6)
-  expect((await label.boundingBox())!.height).toBeLessThanOrEqual(45)
+  expect((await label.boundingBox())!.height).toBe(46)
 })
 
 test('all transport networks draw separately and rail lets clicks through to the area', async ({ page }) => {
