@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DistrictSidebar } from './components/DistrictSidebar'
 import { DublinMap } from './components/DublinMap'
 import { MapControls } from './components/MapControls'
 import { districtMeta } from './data/districtMeta'
+import { greenPlaces } from './data/greenPlaces'
 import { districtLifestyleTagsById } from './data/districtTags'
 import { districtSubareas } from './data/subareas'
+import { isCoordinatePair } from './lib/coordinateSearch'
 import { createDistrictDaftRentLink } from './lib/daft'
 import { normalizePostalFeatureCollection } from './lib/districtUtils'
 import {
@@ -14,15 +16,23 @@ import {
   getFeatureFocusBounds,
 } from './lib/geo'
 import { createDistrictGoogleMapsUrl } from './lib/googleMaps'
-import { matchesSelectedGrades, sortDistricts } from './lib/districtRatings'
+import {
+  DEFAULT_SCORE_RANGE,
+  getOverallScore,
+  matchesScoreRange,
+  normalizeScoreRange,
+  sortDistricts,
+} from './lib/districtRatings'
 import { isUserPointIconKey } from './lib/userPoints'
 import type {
-  DistrictGrade,
   DistrictLifestyleTag,
+  DistrictScoreRange,
   DistrictSortMode,
   DistrictSubarea,
   DistrictWithSubareas,
+  DaftShortlistItem,
   FocusRequest,
+  GreenPlace,
   MapLabelMode,
   PostalFeatureCollection,
   TransportFeatureCollection,
@@ -33,7 +43,30 @@ import type {
 } from './types/districts'
 
 const INITIAL_OPACITY = 0.22
-const GRADE_ORDER: DistrictGrade[] = ['A', 'B', 'C', 'D']
+const STRONG_SCORE_RANGE: DistrictScoreRange = {
+  min: 3.2,
+  max: DEFAULT_SCORE_RANGE.max,
+}
+const SCORE_PRESET_RANGES = {
+  all: DEFAULT_SCORE_RANGE,
+  a: {
+    min: 3.7,
+    max: DEFAULT_SCORE_RANGE.max,
+  },
+  'b-plus': STRONG_SCORE_RANGE,
+  b: {
+    min: 3.2,
+    max: 3.6,
+  },
+  c: {
+    min: 2.6,
+    max: 3.1,
+  },
+  d: {
+    min: DEFAULT_SCORE_RANGE.min,
+    max: 2.5,
+  },
+} satisfies Record<string, DistrictScoreRange>
 const DEFAULT_TRANSPORT_VISIBILITY: TransportLayerVisibility = {
   rail: true,
   luas: true,
@@ -41,7 +74,7 @@ const DEFAULT_TRANSPORT_VISIBILITY: TransportLayerVisibility = {
   metro: false,
 }
 const STORAGE_KEYS = {
-  grades: 'dublin-map:selected-grades',
+  scoreRange: 'dublin-map:score-range',
   lifestyleTags: 'dublin-map:selected-lifestyle-tags',
   sortMode: 'dublin-map:sort-mode',
   sidebarOpen: 'dublin-map:sidebar-open',
@@ -49,7 +82,9 @@ const STORAGE_KEYS = {
   districtLabelMode: 'dublin-map:district-label-mode',
   overlayOpacity: 'dublin-map:overlay-opacity',
   transportVisibility: 'dublin-map:transport-visibility',
+  greenPlacesVisible: 'dublin-map:green-places-visible',
   savedPoints: 'dublin-map:user-saved-points',
+  daftShortlist: 'dublin-map:daft-shortlist',
 } as const
 
 const allDistricts: DistrictWithSubareas[] = districtMeta.map((district) => ({
@@ -57,13 +92,6 @@ const allDistricts: DistrictWithSubareas[] = districtMeta.map((district) => ({
   lifestyleTags: districtLifestyleTagsById[district.id] ?? [],
   subareas: districtSubareas.filter((subarea) => subarea.districtId === district.id),
 }))
-const AVAILABLE_GRADES: DistrictGrade[] = GRADE_ORDER.filter((grade) =>
-  allDistricts.some((district) => district.ratings.overall === grade),
-)
-const DEFAULT_GRADE_SELECTION: DistrictGrade[] = AVAILABLE_GRADES
-const GRADE_PRESET_B_PLUS: DistrictGrade[] = AVAILABLE_GRADES.filter(
-  (grade) => grade === 'A' || grade === 'B',
-)
 const allDistrictsById = Object.fromEntries(allDistricts.map((district) => [district.id, district]))
 const allowedLifestyleTags: DistrictLifestyleTag[] = [
   'family-friendly',
@@ -90,44 +118,43 @@ function readStoredValue<T>(key: string, fallback: T, parser: (raw: string) => T
     return fallback
   }
 
-  const raw = window.localStorage.getItem(key)
-  if (!raw) {
-    return fallback
-  }
-
   try {
-    return parser(raw)
+    const raw = window.localStorage.getItem(key)
+    return raw ? parser(raw) : fallback
   } catch {
     return fallback
   }
 }
 
-function persistValue(key: string, value: unknown) {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  window.localStorage.setItem(key, JSON.stringify(value))
+function usePersistChanges(key: string, value: unknown, onError: (failed: boolean) => void) {
+  // Loading a fallback (e.g. malformed storage) must not rewrite the original on mount.
+  const previous = useRef(value)
+  useEffect(() => {
+    if (Object.is(previous.current, value)) return
+    previous.current = value
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+      onError(true)
+    }
+  }, [key, value, onError])
 }
 
 export default function App() {
   const [postalData, setPostalData] = useState<PostalFeatureCollection | null>(null)
   const [transportData, setTransportData] = useState<TransportFeatureCollection | null>(null)
-  const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null)
   const [selectedSavedPointId, setSelectedSavedPointId] = useState<string | null>(null)
+  const [selectedDaftItemId, setSelectedDaftItemId] = useState<string | null>(null)
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
-  const [selectedGrades, setSelectedGrades] = useState<DistrictGrade[]>(() =>
-    readStoredValue(STORAGE_KEYS.grades, DEFAULT_GRADE_SELECTION, (raw) => {
+  const [scoreRange, setScoreRange] = useState<DistrictScoreRange>(() =>
+    readStoredValue(STORAGE_KEYS.scoreRange, DEFAULT_SCORE_RANGE, (raw) => {
       const parsed = JSON.parse(raw)
-      if (!Array.isArray(parsed)) {
-        return DEFAULT_GRADE_SELECTION
+
+      if (typeof parsed?.min !== 'number' || typeof parsed?.max !== 'number') {
+        return DEFAULT_SCORE_RANGE
       }
 
-      const grades = parsed.filter((item): item is DistrictGrade =>
-        AVAILABLE_GRADES.includes(item),
-      )
-
-      return grades.length > 0 ? grades : DEFAULT_GRADE_SELECTION
+      return normalizeScoreRange(parsed)
     }),
   )
   const [selectedLifestyleTags, setSelectedLifestyleTags] = useState<DistrictLifestyleTag[]>(() =>
@@ -184,6 +211,9 @@ export default function App() {
       }
     }),
   )
+  const [showGreenPlaces, setShowGreenPlaces] = useState(() =>
+    readStoredValue(STORAGE_KEYS.greenPlacesVisible, true, (raw) => JSON.parse(raw) !== false),
+  )
   const [savedPoints, setSavedPoints] = useState<UserSavedPoint[]>(() =>
     readStoredValue(STORAGE_KEYS.savedPoints, [], (raw) => {
       const parsed = JSON.parse(raw)
@@ -196,10 +226,7 @@ export default function App() {
         if (
           typeof item?.id !== 'string' ||
           typeof item?.name !== 'string' ||
-          !Array.isArray(item?.coordinates) ||
-          item.coordinates.length !== 2 ||
-          typeof item.coordinates[0] !== 'number' ||
-          typeof item.coordinates[1] !== 'number' ||
+          !isCoordinatePair(item?.coordinates) ||
           !isUserPointIconKey(item?.icon)
         ) {
           return []
@@ -210,6 +237,45 @@ export default function App() {
             id: item.id,
             name: item.name.trim(),
             icon: item.icon,
+            coordinates: [item.coordinates[0], item.coordinates[1]],
+            districtId: typeof item?.districtId === 'string' ? item.districtId : null,
+            createdAt:
+              typeof item?.createdAt === 'string'
+                ? item.createdAt
+                : new Date().toISOString(),
+          },
+        ]
+      })
+    }),
+  )
+  const [daftShortlist, setDaftShortlist] = useState<DaftShortlistItem[]>(() =>
+    readStoredValue(STORAGE_KEYS.daftShortlist, [], (raw) => {
+      const parsed = JSON.parse(raw)
+
+      if (!Array.isArray(parsed)) {
+        return []
+      }
+
+      return parsed.flatMap((item): DaftShortlistItem[] => {
+        if (
+          typeof item?.id !== 'string' ||
+          typeof item?.title !== 'string' ||
+          typeof item?.address !== 'string' ||
+          typeof item?.daftUrl !== 'string' ||
+          typeof item?.googleMapsUrl !== 'string' ||
+          !isCoordinatePair(item?.coordinates)
+        ) {
+          return []
+        }
+
+        return [
+          {
+            id: item.id,
+            title: item.title.trim(),
+            address: item.address.trim(),
+            daftUrl: item.daftUrl,
+            googleMapsUrl: item.googleMapsUrl,
+            notes: typeof item?.notes === 'string' ? item.notes.trim() : undefined,
             coordinates: [item.coordinates[0], item.coordinates[1]],
             districtId: typeof item?.districtId === 'string' ? item.districtId : null,
             createdAt:
@@ -274,13 +340,14 @@ export default function App() {
   useEffect(() => {
     let isCancelled = false
 
+    const controller = new AbortController()
     async function loadTransportData() {
       try {
         const dataUrl = new URL(
           `${import.meta.env.BASE_URL}data/dublin-transport.geojson`,
           window.location.href,
         )
-        const response = await fetch(dataUrl)
+        const response = await fetch(dataUrl, { signal: controller.signal })
         if (!response.ok) {
           return
         }
@@ -299,45 +366,23 @@ export default function App() {
     void loadTransportData()
 
     return () => {
+      controller.abort()
       isCancelled = true
     }
   }, [])
 
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.grades, selectedGrades)
-  }, [selectedGrades])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.lifestyleTags, selectedLifestyleTags)
-  }, [selectedLifestyleTags])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.sortMode, sortMode)
-  }, [sortMode])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.sidebarOpen, isSidebarOpen)
-  }, [isSidebarOpen])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.showDistrictLabels, showDistrictLabels)
-  }, [showDistrictLabels])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.districtLabelMode, districtLabelMode)
-  }, [districtLabelMode])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.overlayOpacity, overlayOpacity)
-  }, [overlayOpacity])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.transportVisibility, transportVisibility)
-  }, [transportVisibility])
-
-  useEffect(() => {
-    persistValue(STORAGE_KEYS.savedPoints, savedPoints)
-  }, [savedPoints])
+  const [storageError, setStorageError] = useState(false)
+  usePersistChanges(STORAGE_KEYS.scoreRange, scoreRange, setStorageError)
+  usePersistChanges(STORAGE_KEYS.lifestyleTags, selectedLifestyleTags, setStorageError)
+  usePersistChanges(STORAGE_KEYS.sortMode, sortMode, setStorageError)
+  usePersistChanges(STORAGE_KEYS.sidebarOpen, isSidebarOpen, setStorageError)
+  usePersistChanges(STORAGE_KEYS.showDistrictLabels, showDistrictLabels, setStorageError)
+  usePersistChanges(STORAGE_KEYS.districtLabelMode, districtLabelMode, setStorageError)
+  usePersistChanges(STORAGE_KEYS.overlayOpacity, overlayOpacity, setStorageError)
+  usePersistChanges(STORAGE_KEYS.transportVisibility, transportVisibility, setStorageError)
+  usePersistChanges(STORAGE_KEYS.greenPlacesVisible, showGreenPlaces, setStorageError)
+  usePersistChanges(STORAGE_KEYS.savedPoints, savedPoints, setStorageError)
+  usePersistChanges(STORAGE_KEYS.daftShortlist, daftShortlist, setStorageError)
 
   function getDistrictIdForCoordinates(coordinates: [number, number]): string | null {
     return postalData
@@ -347,7 +392,8 @@ export default function App() {
 
   function handleDistrictSelect(districtId: string) {
     setSelectedSavedPointId(null)
-    setSelectedDistrictId(districtId)
+    setSelectedDaftItemId(null)
+
     setFocusRequest((previous): FocusRequest => ({
       kind: 'district',
       districtId,
@@ -357,7 +403,7 @@ export default function App() {
 
   function handleSubareaSelect(subarea: DistrictSubarea) {
     setSelectedSavedPointId(null)
-    setSelectedDistrictId(subarea.districtId)
+    setSelectedDaftItemId(null)
 
     if (!subarea.coordinates) {
       setFocusRequest((previous): FocusRequest => ({
@@ -382,6 +428,7 @@ export default function App() {
 
   function handleResetView() {
     setSelectedSavedPointId(null)
+    setSelectedDaftItemId(null)
     setFocusRequest((previous): FocusRequest => ({
       kind: 'reset',
       nonce: (previous?.nonce ?? 0) + 1,
@@ -393,9 +440,7 @@ export default function App() {
     zoom?: number
   }) {
     setSelectedSavedPointId(null)
-    const matchingDistrictId = getDistrictIdForCoordinates(payload.coordinates)
-
-    setSelectedDistrictId(matchingDistrictId)
+    setSelectedDaftItemId(null)
     setFocusRequest((previous): FocusRequest => ({
       kind: 'coordinates',
       coordinates: payload.coordinates,
@@ -404,20 +449,12 @@ export default function App() {
     }))
   }
 
-  function handleGradeToggle(grade: DistrictGrade) {
-    setSelectedGrades((current) =>
-      current.includes(grade)
-        ? current.length === 1
-          ? current
-          : current.filter((item) => item !== grade)
-        : [...current, grade].sort((left, right) =>
-            GRADE_ORDER.indexOf(left) - GRADE_ORDER.indexOf(right),
-          ),
-    )
+  function handleScoreRangeChange(range: DistrictScoreRange) {
+    setScoreRange(normalizeScoreRange(range))
   }
 
-  function handleGradePresetSelect(preset: 'all' | 'b-plus') {
-    setSelectedGrades(preset === 'b-plus' ? GRADE_PRESET_B_PLUS : DEFAULT_GRADE_SELECTION)
+  function handleScorePresetSelect(preset: keyof typeof SCORE_PRESET_RANGES) {
+    setScoreRange(SCORE_PRESET_RANGES[preset])
   }
 
   function handleLifestyleTagToggle(tag: DistrictLifestyleTag) {
@@ -429,7 +466,7 @@ export default function App() {
   }
 
   function handleResetFilters() {
-    setSelectedGrades(DEFAULT_GRADE_SELECTION)
+    setScoreRange(DEFAULT_SCORE_RANGE)
     setSelectedLifestyleTags([])
     setSortMode('postal')
   }
@@ -459,7 +496,8 @@ export default function App() {
 
     setSavedPoints((current) => [nextPoint, ...current])
     setSelectedSavedPointId(pointId)
-    setSelectedDistrictId(matchingDistrictId)
+    setSelectedDaftItemId(null)
+
     setFocusRequest((previous): FocusRequest => ({
       kind: 'saved-point',
       pointId,
@@ -494,7 +532,6 @@ export default function App() {
     )
 
     if (selectedSavedPointId === pointId) {
-      setSelectedDistrictId(matchingDistrictId)
       setFocusRequest((previous): FocusRequest => ({
         kind: 'saved-point',
         pointId,
@@ -513,7 +550,8 @@ export default function App() {
     }
 
     setSelectedSavedPointId(pointId)
-    setSelectedDistrictId(savedPoint.districtId)
+    setSelectedDaftItemId(null)
+
     setFocusRequest((previous): FocusRequest => ({
       kind: 'saved-point',
       pointId,
@@ -524,8 +562,90 @@ export default function App() {
   }
 
   function handleSavedPointDelete(pointId: string) {
+    const point = savedPoints.find((candidate) => candidate.id === pointId)
+    if (!point || !window.confirm(`Delete "${point.name}" from saved points?`)) {
+      return false
+    }
+
     setSavedPoints((current) => current.filter((point) => point.id !== pointId))
-    setSelectedSavedPointId((current) => (current === pointId ? null : current))
+    if (selectedSavedPointId === pointId) {
+      setSelectedSavedPointId(null)
+    }
+    return true
+  }
+
+  function handleDaftItemCreate(payload: {
+    address: string
+    coordinates: [number, number]
+    daftUrl: string
+    googleMapsUrl: string
+    notes?: string
+    title: string
+  }) {
+    const matchingDistrictId = getDistrictIdForCoordinates(payload.coordinates)
+    const itemId = `daft-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const nextItem: DaftShortlistItem = {
+      id: itemId,
+      title: payload.title.trim(),
+      address: payload.address.trim(),
+      daftUrl: payload.daftUrl.trim(),
+      googleMapsUrl: payload.googleMapsUrl.trim(),
+      notes: payload.notes?.trim() || undefined,
+      coordinates: payload.coordinates,
+      districtId: matchingDistrictId,
+      createdAt: new Date().toISOString(),
+    }
+
+    setDaftShortlist((current) => [nextItem, ...current])
+    setSelectedSavedPointId(null)
+    setSelectedDaftItemId(itemId)
+
+    setFocusRequest((previous): FocusRequest => ({
+      kind: 'daft-item',
+      itemId,
+      coordinates: payload.coordinates,
+      zoom: 16,
+      nonce: (previous?.nonce ?? 0) + 1,
+    }))
+  }
+
+  function handleDaftItemSelect(itemId: string) {
+    const item = daftShortlist.find((candidate) => candidate.id === itemId)
+
+    if (!item) {
+      return
+    }
+
+    setSelectedSavedPointId(null)
+    setSelectedDaftItemId(itemId)
+
+    setFocusRequest((previous): FocusRequest => ({
+      kind: 'daft-item',
+      itemId,
+      coordinates: item.coordinates,
+      zoom: 16,
+      nonce: (previous?.nonce ?? 0) + 1,
+    }))
+  }
+
+  function handleDaftItemDelete(itemId: string) {
+    setDaftShortlist((current) => current.filter((item) => item.id !== itemId))
+    if (selectedDaftItemId === itemId) {
+      setSelectedDaftItemId(null)
+    }
+  }
+
+  function handleGreenPlaceSelect(place: GreenPlace) {
+    setSelectedSavedPointId(null)
+    setSelectedDaftItemId(null)
+
+    setFocusRequest((previous): FocusRequest => ({
+      kind: 'green-place',
+      placeId: place.id,
+      coordinates: place.coordinates,
+      zoom: 15,
+      nonce: (previous?.nonce ?? 0) + 1,
+    }))
   }
 
   function handleSavedPointsImport(
@@ -546,43 +666,53 @@ export default function App() {
 
     setSavedPoints(nextPoints)
     setSelectedSavedPointId(null)
-    setSelectedDistrictId(null)
   }
 
   function handleSavedPointsClear() {
     setSavedPoints([])
     setSelectedSavedPointId(null)
-    setSelectedDistrictId(null)
   }
 
-  const filteredDistricts = allDistricts.filter((district) => {
-    if (!matchesSelectedGrades(district.ratings.overall, selectedGrades)) {
-      return false
+  // Geometry can arrive after a search. Resolve the current focus only, including
+  // points saved without a district, and never resurrect a removed selection.
+  const selectedDistrictId = useMemo(() => {
+    if (!focusRequest || focusRequest.kind === 'reset') return null
+    if ('districtId' in focusRequest) return focusRequest.districtId
+    if (focusRequest.kind === 'saved-point' && !selectedSavedPointId) return null
+    if (focusRequest.kind === 'daft-item' && !selectedDaftItemId) return null
+
+    if (postalData) {
+      return findFeatureAtPoint(postalData.features, focusRequest.coordinates)?.properties.id ?? null
     }
-
-    if (
-      selectedLifestyleTags.length > 0 &&
-      !selectedLifestyleTags.every((tag) => district.lifestyleTags.includes(tag))
-    ) {
-      return false
+    if (focusRequest.kind === 'saved-point') {
+      return savedPoints.find((point) => point.id === selectedSavedPointId)?.districtId ?? null
     }
+    if (focusRequest.kind === 'daft-item') {
+      return daftShortlist.find((item) => item.id === selectedDaftItemId)?.districtId ?? null
+    }
+    return null
+  }, [focusRequest, postalData, selectedSavedPointId, selectedDaftItemId, savedPoints, daftShortlist])
 
-    return true
-  })
-  const visibleDistricts = sortDistricts(filteredDistricts, sortMode)
-  const visibleDistrictIds = visibleDistricts.map((district) => district.id)
-
-  if (
-    selectedDistrictId &&
-    !visibleDistrictIds.includes(selectedDistrictId) &&
-    allDistrictsById[selectedDistrictId]
-  ) {
-    visibleDistrictIds.push(selectedDistrictId)
-  }
+  const visibleDistricts = useMemo(() => sortDistricts(
+    allDistricts.filter(district =>
+      matchesScoreRange(getOverallScore(district.ratings), scoreRange) &&
+      selectedLifestyleTags.every(tag => district.lifestyleTags.includes(tag)),
+    ), sortMode,
+  ), [scoreRange, selectedLifestyleTags, sortMode])
+  const visibleDistrictIds = useMemo(() => {
+    const ids = visibleDistricts.map(district => district.id)
+    if (selectedDistrictId && !ids.includes(selectedDistrictId) && allDistrictsById[selectedDistrictId]) {
+      ids.push(selectedDistrictId)
+    }
+    return ids
+  }, [visibleDistricts, selectedDistrictId])
 
   const selectedDistrict = selectedDistrictId ? allDistrictsById[selectedDistrictId] ?? null : null
   const selectedSavedPoint = selectedSavedPointId
     ? savedPoints.find((point) => point.id === selectedSavedPointId) ?? null
+    : null
+  const selectedDaftItem = selectedDaftItemId
+    ? daftShortlist.find((item) => item.id === selectedDaftItemId) ?? null
     : null
   const selectedDistrictFeature =
     selectedDistrictId && postalData
@@ -603,18 +733,22 @@ export default function App() {
   return (
     <main className="app-shell" data-sidebar-open={isSidebarOpen} data-testid="app-shell">
       <DistrictSidebar
-        availableGrades={AVAILABLE_GRADES}
+        daftShortlist={daftShortlist}
         districts={visibleDistricts}
         isOpen={isSidebarOpen}
+        scoreRange={scoreRange}
+        selectedDaftItemId={selectedDaftItemId}
         selectedDistrictId={selectedDistrictId}
-        selectedGrades={selectedGrades}
         selectedLifestyleTags={selectedLifestyleTags}
         sortMode={sortMode}
+        onDaftItemCreate={handleDaftItemCreate}
+        onDaftItemDelete={handleDaftItemDelete}
+        onDaftItemSelect={handleDaftItemSelect}
         onDistrictSelect={handleDistrictSelect}
-        onGradePresetSelect={handleGradePresetSelect}
-        onGradeToggle={handleGradeToggle}
         onLifestyleTagToggle={handleLifestyleTagToggle}
         onResetFilters={handleResetFilters}
+        onScorePresetSelect={handleScorePresetSelect}
+        onScoreRangeChange={handleScoreRangeChange}
         onSavedPointClear={handleSavedPointsClear}
         onSavedPointDelete={handleSavedPointDelete}
         onSavedPointImport={handleSavedPointsImport}
@@ -629,13 +763,20 @@ export default function App() {
 
       <section className="map-panel">
         <div className="map-stage">
+          {storageError && (
+            <div className="map-status map-status--error" role="alert">
+              Browser storage unavailable or full. Changes may be lost on reload.
+            </div>
+          )}
           <MapControls
+            focusNonce={focusRequest?.nonce}
             districtCount={visibleDistricts.length}
             isSidebarOpen={isSidebarOpen}
             labelMode={districtLabelMode}
             onCoordinateFocus={handleCoordinateFocus}
             onResetView={handleResetView}
             onSavedPointDelete={handleSavedPointDelete}
+            onShowGreenPlacesChange={setShowGreenPlaces}
             opacity={overlayOpacity}
             onLabelModeChange={setDistrictLabelMode}
             onOpacityChange={setOverlayOpacity}
@@ -645,7 +786,9 @@ export default function App() {
             selectedDistrict={selectedDistrict}
             selectedDistrictDaftRentLink={selectedDistrictDaftRentLink}
             selectedDistrictGoogleMapsUrl={selectedDistrictGoogleMapsUrl}
+            selectedDaftItem={selectedDaftItem}
             selectedSavedPoint={selectedSavedPoint}
+            showGreenPlaces={showGreenPlaces}
             showDistrictLabels={showDistrictLabels}
             transportAvailable={Boolean(transportData?.features.length)}
             transportVisibility={transportVisibility}
@@ -653,15 +796,21 @@ export default function App() {
 
           <DublinMap
             data={postalData}
+            daftShortlist={daftShortlist}
             focusRequest={focusRequest}
+            greenPlaces={greenPlaces}
             isLoading={isLoading}
             loadError={loadError}
             overlayOpacity={overlayOpacity}
             onSavedPointCreate={handleSavedPointCreate}
             selectedDistrictId={selectedDistrictId}
+            selectedDaftItemId={selectedDaftItemId}
             selectedSavedPointId={selectedSavedPointId}
             labelMode={districtLabelMode}
             onSavedPointSelect={handleSavedPointSelect}
+            onDaftItemSelect={handleDaftItemSelect}
+            onGreenPlaceSelect={handleGreenPlaceSelect}
+            showGreenPlaces={showGreenPlaces}
             showDistrictLabels={showDistrictLabels}
             savedPoints={savedPoints}
             transportData={transportData}

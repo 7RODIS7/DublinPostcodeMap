@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Layer, Path, PathOptions } from 'leaflet'
 import L from 'leaflet'
 import {
@@ -17,15 +17,16 @@ import { getDistrictColor } from '../lib/districtColors'
 import { getFeatureFocusBounds, getFeatureLabelPlacement } from '../lib/geo'
 import { createCoordinateGoogleMapsUrl } from '../lib/googleMaps'
 import { createSharedMapViewUrl, parseSharedMapView } from '../lib/mapViewUrl'
-import { clampRating, getOverallScore } from '../lib/districtRatings'
+import { clampRating, getOverallGrade, getOverallScore } from '../lib/districtRatings'
 import { getUserPointIconDefinition } from '../lib/userPoints'
 import type {
   FocusRequest,
+  DaftShortlistItem,
+  GreenPlace,
   MapLabelMode,
   DistrictMetricKey,
   PostalFeature,
   PostalFeatureCollection,
-  TransportFeature,
   TransportFeatureCollection,
   TransportLayerKey,
   TransportLayerVisibility,
@@ -35,13 +36,13 @@ import type {
 
 const DUBLIN_CENTER: L.LatLngTuple = [53.3498, -6.2603]
 const DUBLIN_ZOOM = 11
-const FULL_EXTENDED_LABEL_MIN_DISTANCE = 0.018
-const MICRO_EXTENDED_LABEL_MIN_DISTANCE = 0.006
 const CONTEXT_MENU_COPY_RESET_MS = 1400
 
 type DublinMapProps = {
   data: PostalFeatureCollection | null
+  daftShortlist: DaftShortlistItem[]
   focusRequest: FocusRequest | null
+  greenPlaces: GreenPlace[]
   isLoading: boolean
   labelMode: MapLabelMode
   loadError: string | null
@@ -51,10 +52,14 @@ type DublinMapProps = {
     icon: UserPointIconKey
     name: string
   }) => void
+  onDaftItemSelect: (itemId: string) => void
+  onGreenPlaceSelect: (place: GreenPlace) => void
   onSavedPointSelect: (pointId: string) => void
   selectedDistrictId: string | null
+  selectedDaftItemId: string | null
   selectedSavedPointId: string | null
   savedPoints: UserSavedPoint[]
+  showGreenPlaces: boolean
   showDistrictLabels: boolean
   transportData: TransportFeatureCollection | null
   transportVisibility: TransportLayerVisibility
@@ -63,7 +68,10 @@ type DublinMapProps = {
 }
 
 type MapLabelVariant = 'compact' | 'micro' | 'extended'
-const transportLayerOrder: TransportLayerKey[] = ['rail', 'luas', 'metro', 'bus']
+const transportLayerOrder: TransportLayerKey[] = ['bus', 'rail', 'luas', 'metro']
+const labelSizes: Record<MapLabelVariant, [number, number]> = {
+  compact: [40, 24], micro: [78, 22], extended: [150, 44],
+}
 const CONTEXT_MENU_WIDTH = 228
 
 function buildDistrictStyle(
@@ -113,6 +121,11 @@ function MapInstanceBridge({ onReady }: { onReady: (map: L.Map) => void }) {
 
   useEffect(() => {
     onReady(map)
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false, debounceMoveend: true })
+    })
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
   }, [map, onReady])
 
   return null
@@ -214,16 +227,11 @@ function createDistrictLabelIcon(
 ): L.DivIcon {
   const district = districtMetaById[districtId]
   const shortName = district?.shortName ?? districtId
-  const overall = district?.ratings.overall?.toLowerCase() ?? 'c'
+  const tier = district ? getOverallGrade(district.ratings) : 'C'
   const isMicro = variant === 'micro'
   const isExtended = variant === 'extended' && district
   const score = district ? getOverallScore(district.ratings).toFixed(1) : ''
-  const labelWidth = isExtended
-    ? Math.max(132, shortName.length * 8 + 96)
-    : isMicro
-      ? Math.max(96, shortName.length * 8 + 66)
-      : Math.max(34, shortName.length * 8 + 16)
-  const labelHeight = isExtended ? 56 : isMicro ? 40 : 26
+  const [labelWidth, labelHeight] = labelSizes[variant]
 
   return L.divIcon({
     className: 'district-label-icon',
@@ -232,24 +240,17 @@ function createDistrictLabelIcon(
         type="button"
         class="district-label${isSelected ? ' district-label--selected' : ''}${isExtended ? ' district-label--extended' : isMicro ? ' district-label--micro' : ' district-label--compact'}"
         data-testid="district-label-${districtId}"
-        data-grade="${overall}"
+        data-grade="${tier.toLowerCase()}"
         data-zone-type="${district?.zoneType ?? 'legacy-district'}"
         aria-label="${district?.name ?? shortName}"
       >
-        <span class="district-label__code">${shortName}</span>
-        ${
-          isExtended || isMicro
-            ? `
-        <span class="district-label__details">
-          <span class="district-label__summary">
-            <span class="district-label__grade">${district.ratings.overall}</span>
-            <span class="district-label__score">${score}</span>
-          </span>
-          <span class="district-label__metrics">${getMetricsMarkup(districtId)}</span>
+        <span class="district-label__summary">
+          <span class="district-label__code">${shortName}</span>
+          ${isExtended || isMicro ? `
+            <span class="district-label__grade">${tier}</span>
+            <span class="district-label__score">${score}</span>` : ''}
         </span>
-        `
-            : ''
-        }
+        ${isExtended ? `<span class="district-label__metrics">${getMetricsMarkup(districtId)}</span>` : ''}
       </button>
     `,
     iconSize: [labelWidth, labelHeight],
@@ -283,6 +284,70 @@ function createSavedPointMarkerIcon(
   })
 }
 
+function createDaftMarkerIcon(
+  item: DaftShortlistItem,
+  isSelected: boolean,
+): L.DivIcon {
+  const labelWidth = isSelected ? Math.max(138, item.title.length * 7 + 70) : 40
+  const iconSize: [number, number] = [labelWidth, 44]
+  const iconAnchor: [number, number] = isSelected ? [22, 38] : [20, 38]
+
+  return L.divIcon({
+    className: 'daft-marker-icon',
+    html: `
+      <div class="daft-marker${isSelected ? ' daft-marker--selected' : ''}" aria-label="${escapeHtml(item.title)}">
+        <span class="daft-marker__pin">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.7 7.2 8 3l5.3 4.2v5.1a1 1 0 0 1-1 1H9.7V9.7H6.3v3.6H3.7a1 1 0 0 1-1-1V7.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25"/>
+          </svg>
+        </span>
+        ${isSelected ? `<span class="daft-marker__label">${escapeHtml(item.title)}</span>` : ''}
+      </div>
+    `,
+    iconSize,
+    iconAnchor,
+  })
+}
+
+function getGreenPlaceSymbol(kind: GreenPlace['kind']): string {
+  if (kind === 'playground') {
+    return '<path d="M4 11.5 7.7 4l4.3 7.5M5.4 9h5.2M3.2 12.2h9.6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/>'
+  }
+
+  if (kind === 'seafront') {
+    return '<path d="M2.5 9.2c1.2-1 2.4-1 3.6 0s2.4 1 3.6 0 2.4-1 3.6 0M2.5 12c1.2-1 2.4-1 3.6 0s2.4 1 3.6 0 2.4-1 3.6 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"/><path d="M8 3.2v4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"/>'
+  }
+
+  if (kind === 'nature') {
+    return '<path d="M8 2.5c2.7 1.1 4.1 2.8 4.1 5 0 2.6-1.8 4.8-4.1 6-2.3-1.2-4.1-3.4-4.1-6 0-2.2 1.4-3.9 4.1-5Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.15"/><path d="M8 6v7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.15"/>'
+  }
+
+  return '<path d="M8 2.4c1.7 0 3 1.2 3.2 2.8 1.1.2 2 1.2 2 2.4 0 1.5-1.2 2.7-2.7 2.7H5.4A2.4 2.4 0 0 1 3 7.9c0-1.2.9-2.3 2.1-2.5.4-1.7 1.6-3 2.9-3Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 10.3v3.3M6.5 13.6h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'
+}
+
+function createGreenPlaceMarkerIcon(
+  place: GreenPlace,
+  isSelected: boolean,
+): L.DivIcon {
+  const labelWidth = isSelected ? Math.max(132, place.name.length * 7 + 58) : 34
+  const iconSize: [number, number] = [labelWidth, 38]
+  const iconAnchor: [number, number] = isSelected ? [18, 33] : [17, 33]
+
+  return L.divIcon({
+    className: 'green-place-marker-icon',
+    html: `
+      <div class="green-place-marker${isSelected ? ' green-place-marker--selected' : ''}" data-kind="${place.kind}" aria-label="${escapeHtml(place.name)}">
+        <span class="green-place-marker__pin">
+          <svg viewBox="0 0 16 16" aria-hidden="true">${getGreenPlaceSymbol(place.kind)}</svg>
+        </span>
+        ${isSelected ? `<span class="green-place-marker__label">${escapeHtml(place.name)}</span>` : ''}
+      </div>
+    `,
+    iconSize,
+    iconAnchor,
+  })
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
@@ -292,18 +357,77 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;')
 }
 
+function buildTransportStyle(feature?: GeoJSON.Feature): PathOptions {
+  const network = feature?.properties?.network ?? 'bus'
+  const color = feature?.properties?.color ?? '#4c6f84'
+
+  if (network === 'rail') {
+    return {
+      color,
+      weight: 4.2,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+      className: 'transport-line transport-line--rail',
+    }
+  }
+
+  if (network === 'luas') {
+    return {
+      color,
+      weight: 3.8,
+      opacity: 0.92,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+      className: 'transport-line transport-line--luas',
+    }
+  }
+
+  if (network === 'metro') {
+    return {
+      color: '#7c4ad8',
+      weight: 4,
+      opacity: 0.88,
+      dashArray: '14 8 3 8',
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+      className: 'transport-line transport-line--metro',
+    }
+  }
+
+  return {
+    color,
+    weight: 2.3,
+    opacity: 1,
+    dashArray: '10 8',
+    lineCap: 'round',
+    lineJoin: 'round',
+    interactive: false,
+    className: 'transport-line transport-line--bus',
+  }
+}
+
 export function DublinMap({
   data,
+  daftShortlist,
   focusRequest,
+  greenPlaces,
   isLoading,
   labelMode,
   loadError,
   overlayOpacity,
+  onDaftItemSelect,
+  onGreenPlaceSelect,
   onSavedPointCreate,
   onSavedPointSelect,
   selectedDistrictId,
+  selectedDaftItemId,
   selectedSavedPointId,
   savedPoints,
+  showGreenPlaces,
   showDistrictLabels,
   transportData,
   transportVisibility,
@@ -335,7 +459,7 @@ export function DublinMap({
     visibleDistrictIds: new Set(visibleDistrictIds),
   })
 
-  const visibleDistrictIdSet = new Set(visibleDistrictIds)
+  const visibleDistrictIdSet = useMemo(() => new Set(visibleDistrictIds), [visibleDistrictIds])
 
   interactionState.current = {
     overlayOpacity,
@@ -416,19 +540,10 @@ export function DublinMap({
   }, [map])
 
   useEffect(() => {
-    layerByDistrictId.current.forEach((layer, districtId) => {
-      layer.setStyle(
-        buildDistrictStyle(
-          districtId,
-          selectedDistrictId,
-          overlayOpacity,
-          visibleDistrictIdSet,
-        ),
-      )
-    })
     bringSelectedLayerToFront()
-  }, [overlayOpacity, selectedDistrictId, data, visibleDistrictIds])
+  }, [selectedDistrictId, data])
 
+  const districtData = focusRequest?.kind === 'district' ? data : null
   useEffect(() => {
     if (!map || !focusRequest) {
       return
@@ -451,7 +566,7 @@ export function DublinMap({
     if (focusRequest.kind === 'district') {
       const feature =
         featureByDistrictId.current.get(focusRequest.districtId) ??
-        data?.features.find((item) => item.properties.id === focusRequest.districtId)
+        districtData?.features.find((item) => item.properties.id === focusRequest.districtId)
 
       if (feature) {
         map.flyToBounds(getFeatureFocusBounds(feature), {
@@ -468,7 +583,7 @@ export function DublinMap({
       animate: true,
       duration: 0.8,
     })
-  }, [map, focusRequest])
+  }, [map, focusRequest, districtData])
 
   function handleEachFeature(feature: PostalFeature, layer: Layer) {
     const districtId = feature.properties.id
@@ -631,100 +746,79 @@ export function DublinMap({
     handleContextMenuClose()
   }
 
-  const districtLabels = data
-    ? data.features
-        .filter((feature) => visibleDistrictIdSet.has(feature.properties.id))
-        .map((feature) => {
-          const placement = getFeatureLabelPlacement(feature)
-          let labelVariant: MapLabelVariant = 'compact'
-
-          if (labelMode === 'extended') {
-            if (placement.distance >= FULL_EXTENDED_LABEL_MIN_DISTANCE) {
-              labelVariant = 'extended'
-            } else if (placement.distance >= MICRO_EXTENDED_LABEL_MIN_DISTANCE) {
-              labelVariant = 'micro'
-            }
-          }
-
-          return {
-            districtId: feature.properties.id,
-            position: placement.position,
-            labelVariant,
-          }
-        })
-    : []
-
-  function getTransportLayerData(network: TransportLayerKey): TransportFeatureCollection | null {
-    if (!transportData || !transportVisibility[network]) {
-      return null
+  const [zoom, setZoom] = useState(DUBLIN_ZOOM)
+  useEffect(() => {
+    if (!map) return
+    const container = map.getContainer()
+    const hide = () => container.classList.add('map-zooming')
+    const update = () => {
+      setZoom(map.getZoom())
+      container.classList.remove('map-zooming')
     }
+    update()
+    map.on('zoomstart', hide).on('zoomend', update)
+    return () => { map.off('zoomstart', hide).off('zoomend', update) }
+  }, [map])
 
-    const features = transportData.features.filter(
-      (feature) => feature.properties.network === network,
-    )
+  const anchors = useMemo(() => (data?.features ?? []).map(feature => ({
+    id: feature.properties.id,
+    point: getFeatureLabelPlacement(feature).coordinates,
+  })), [data])
 
-    if (features.length === 0) {
-      return null
-    }
-
-    return {
-      type: 'FeatureCollection',
-      features,
-    }
-  }
-
-  function buildTransportStyle(feature: TransportFeature | undefined): PathOptions {
-    const network = feature?.properties?.network ?? 'bus'
-    const color = feature?.properties?.color ?? '#4c6f84'
-
-    if (network === 'rail') {
-      return {
-        color,
-        weight: 4.2,
-        opacity: 0.9,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'transport-line transport-line--rail',
+  const districtLabels = useMemo(() => {
+    if (!showDistrictLabels || !map) return []
+    // Use world pixels so panning never causes the labels to jump.
+    const taken: { x: number; y: number; width: number; height: number }[] = []
+    const ordered = anchors.filter(a => visibleDistrictIdSet.has(a.id))
+    ordered.sort((a, b) => Number(b.id === selectedDistrictId) - Number(a.id === selectedDistrictId))
+    const variants: MapLabelVariant[] = labelMode === 'extended'
+      ? ['extended', 'micro', 'compact']
+      : ['compact']
+    const points = ordered.map(({ point }) => map.project(point, zoom).round())
+    return ordered.flatMap(({ id, point }, index) => {
+      const { x, y } = points[index]
+      const selected = id === selectedDistrictId
+      for (const variant of variants) {
+        const [width, height] = labelSizes[variant]
+        if (taken.some(box => Math.abs(x - box.x) < (width + box.width) / 2 + 3 &&
+            Math.abs(y - box.y) < (height + box.height) / 2 + 2)) continue
+        // Reserve room for nearby centres before using the wide metrics row.
+        if (variant === 'extended' && !selected && points.some((other, j) => j > index &&
+            Math.abs(x - other.x) < 98 && Math.abs(y - other.y) < 36)) continue
+        taken.push({ x, y, width, height })
+        return [{ x, y, width, height, districtId: id, position: point, icon: createDistrictLabelIcon(id, selected, variant) }]
       }
-    }
+      return []
+    })
+  }, [map, zoom, anchors, visibleDistrictIdSet, selectedDistrictId, labelMode, showDistrictLabels])
 
-    if (network === 'luas') {
-      return {
-        color,
-        weight: 3.8,
-        opacity: 0.92,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'transport-line transport-line--luas',
-      }
-    }
+  const focusedGreen = focusRequest?.kind === 'green-place' ? focusRequest.placeId : null
+  const greenMarkers = useMemo(() => {
+    if (!map || !showGreenPlaces) return []
+    // Keep the true pin positions. Reveal crowded places on zoom instead of moving them.
+    const occupied = districtLabels.map(({ x, y, width, height }) => ({ x, y, width, height }))
+    const ordered = [...greenPlaces].sort((a, b) => Number(b.id === focusedGreen) - Number(a.id === focusedGreen))
+    return ordered.flatMap(place => {
+      const selected = place.id === focusedGreen
+      const { x, y } = map.project(place.coordinates, zoom).round().subtract([2, 18])
+      if (!selected && occupied.some(box => Math.abs(x - box.x) < box.width / 2 + 18 &&
+          Math.abs(y - box.y) < box.height / 2 + 18)) return []
+      occupied.push({ x, y, width: 32, height: 32 })
+      return [{ place, selected, icon: createGreenPlaceMarkerIcon(place, selected) }]
+    })
+  }, [map, zoom, districtLabels, greenPlaces, focusedGreen, showGreenPlaces])
 
-    if (network === 'metro') {
-      return {
-        color: '#7c4ad8',
-        weight: 4,
-        opacity: 0.88,
-        dashArray: '14 8 3 8',
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false,
-        className: 'transport-line transport-line--metro',
-      }
-    }
+  const transportLayers = useMemo(() => transportLayerOrder.map(network => ({
+    network,
+    data: {
+      type: 'FeatureCollection' as const,
+      features: transportData?.features.filter(f => f.properties.network === network) ?? [],
+    },
+  })), [transportData])
 
-    return {
-      color,
-      weight: 2.3,
-      opacity: 0.42,
-      dashArray: '10 8',
-      lineCap: 'round',
-      lineJoin: 'round',
-      interactive: false,
-      className: 'transport-line transport-line--bus',
-    }
-  }
+  const districtStyle = useMemo(() => (feature?: GeoJSON.Feature) =>
+    buildDistrictStyle(feature?.properties?.id ?? '', selectedDistrictId, overlayOpacity, visibleDistrictIdSet),
+  [selectedDistrictId, overlayOpacity, visibleDistrictIdSet])
 
   return (
     <div className="map-canvas" data-testid="map-canvas">
@@ -746,37 +840,21 @@ export function DublinMap({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        <Pane name="transport" style={{ zIndex: 330 }}>
-          {transportLayerOrder.map((network) => {
-            const layerData = getTransportLayerData(network)
-
-            if (!layerData) {
-              return null
-            }
-
-            return (
-              <GeoJSON
-                key={`transport-${network}-${layerData.features.length}`}
-                data={layerData}
-                style={(feature) => buildTransportStyle(feature as TransportFeature)}
-              />
-            )
-          })}
-        </Pane>
+        {transportLayers.map(({ network, data: layer }, index) => (
+          <Pane key={network} name={`transport-${network}`}
+            style={{ zIndex: 330 + index, pointerEvents: 'none', opacity: network === 'bus' ? 0.55 : 1 }}>
+            {transportVisibility[network] && layer.features.length > 0 && (
+              <GeoJSON data={layer} interactive={false} style={buildTransportStyle} />
+            )}
+          </Pane>
+        ))}
 
         {data ? (
           <GeoJSON
             key={data.features.length}
             data={data}
             onEachFeature={handleEachFeature}
-            style={(feature) =>
-              buildDistrictStyle(
-                feature?.properties?.id ?? '',
-                selectedDistrictId,
-                overlayOpacity,
-                visibleDistrictIdSet,
-              )
-            }
+            style={districtStyle}
           />
         ) : null}
 
@@ -787,17 +865,26 @@ export function DublinMap({
                 eventHandlers={{
                   click: () => onDistrictSelect(label.districtId),
                 }}
-                icon={createDistrictLabelIcon(
-                  label.districtId,
-                  label.districtId === selectedDistrictId,
-                  label.labelVariant,
-                )}
+                icon={label.icon}
                 keyboard={false}
                 position={label.position}
                 zIndexOffset={label.districtId === selectedDistrictId ? 900 : 500}
               />
             ))
           : null}
+
+        <Pane name="green-places" style={{ zIndex: 500 }}>
+          {greenMarkers.map(({ place, selected, icon }) => (
+            <Marker
+              key={place.id}
+              eventHandlers={{ click: () => onGreenPlaceSelect(place) }}
+              icon={icon}
+              keyboard={false}
+              position={place.coordinates}
+              zIndexOffset={selected ? 880 : 610}
+            />
+          ))}
+        </Pane>
 
         <Pane name="saved-points" style={{ zIndex: 540 }}>
           {savedPoints.map((point) => (
@@ -810,6 +897,21 @@ export function DublinMap({
               keyboard={false}
               position={point.coordinates}
               zIndexOffset={point.id === selectedSavedPointId ? 960 : 720}
+            />
+          ))}
+        </Pane>
+
+        <Pane name="daft-shortlist" style={{ zIndex: 560 }}>
+          {daftShortlist.map((item) => (
+            <Marker
+              key={item.id}
+              eventHandlers={{
+                click: () => onDaftItemSelect(item.id),
+              }}
+              icon={createDaftMarkerIcon(item, item.id === selectedDaftItemId)}
+              keyboard={false}
+              position={item.coordinates}
+              zIndexOffset={item.id === selectedDaftItemId ? 980 : 740}
             />
           ))}
         </Pane>

@@ -14,9 +14,9 @@ function isFiniteInRange(value: number, min: number, max: number): boolean {
 export function parseSharedMapView(urlLike: string): SharedMapView | null {
   try {
     const url = new URL(urlLike)
-    const lat = Number(url.searchParams.get(LAT_PARAM))
-    const lng = Number(url.searchParams.get(LNG_PARAM))
-    const zoom = Number(url.searchParams.get(ZOOM_PARAM))
+    const lat = Number(url.searchParams.get(LAT_PARAM)?.trim() || NaN)
+    const lng = Number(url.searchParams.get(LNG_PARAM)?.trim() || NaN)
+    const zoom = Number(url.searchParams.get(ZOOM_PARAM)?.trim() || NaN)
 
     if (
       !isFiniteInRange(lat, -90, 90) ||

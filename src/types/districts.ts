@@ -40,6 +40,10 @@ export type DistrictMetadata = {
 }
 
 export type DistrictGrade = 'A' | 'B' | 'C' | 'D'
+export type DistrictScoreRange = {
+  min: number
+  max: number
+}
 export type DistrictMetricKey =
   | 'safety'
   | 'transit'
@@ -91,6 +95,36 @@ export type UserSavedPoint = {
   coordinates: [number, number]
   districtId: string | null
   createdAt: string
+}
+
+export type DaftShortlistItem = {
+  id: string
+  title: string
+  address: string
+  daftUrl: string
+  googleMapsUrl: string
+  notes?: string
+  coordinates: [number, number]
+  districtId: string | null
+  createdAt: string
+}
+
+export type GreenPlaceKind =
+  | 'park'
+  | 'playground'
+  | 'seafront'
+  | 'nature'
+  | 'garden'
+export type GreenPlaceAccess = 'public' | 'check'
+
+export type GreenPlace = {
+  id: string
+  name: string
+  kind: GreenPlaceKind
+  districtId: string
+  coordinates: [number, number]
+  access: GreenPlaceAccess
+  note?: string
 }
 
 export type DistrictWithSubareas = DistrictMetadata & {
@@ -148,6 +182,20 @@ export type FocusRequest =
   | {
       kind: 'saved-point'
       pointId: string
+      coordinates: [number, number]
+      zoom?: number
+      nonce: number
+    }
+  | {
+      kind: 'daft-item'
+      itemId: string
+      coordinates: [number, number]
+      zoom?: number
+      nonce: number
+    }
+  | {
+      kind: 'green-place'
+      placeId: string
       coordinates: [number, number]
       zoom?: number
       nonce: number

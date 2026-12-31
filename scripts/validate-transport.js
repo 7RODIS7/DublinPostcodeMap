@@ -46,7 +46,24 @@ async function main() {
   const data = JSON.parse(raw)
   const counts = new Map()
 
+  const ids = new Set()
+  const tracks = new Set()
   for (const feature of data.features) {
+    const { id, network: kind, routeShortName } = feature.properties
+    if (!id || ids.has(id)) throw Error('Duplicate or missing ID ' + id)
+    ids.add(id)
+    const paths = getLineStrings(feature.geometry)
+    if (!paths.length) throw Error('No paths for ' + id)
+    for (const line of paths) {
+      if (line.length < 2 || line.some(p => !p.every(Number.isFinite))) throw Error('Bad path in ' + id)
+      if (kind !== 'rail' && kind !== 'luas') continue
+      const layer = kind === 'rail' ? kind : routeShortName
+      for (let i = 1; i < line.length; i++) {
+        const edge = layer + ':' + [line[i - 1].join(','), line[i].join(',')].sort().join('/')
+        if (tracks.has(edge)) throw Error('Duplicate track in ' + id)
+        tracks.add(edge)
+      }
+    }
     const network = feature.properties?.network ?? 'unknown'
     counts.set(network, (counts.get(network) ?? 0) + 1)
   }
@@ -59,6 +76,14 @@ async function main() {
 
   const railFeatures = data.features.filter((feature) => feature.properties?.network === 'rail')
   const railMinLat = Math.min(...railFeatures.map((feature) => getFeatureBounds(feature).minLat))
+  if (Math.max(...railFeatures.map(f => getFeatureBounds(f).maxLat)) < 53.61) {
+    throw Error('Rail coverage stops before Balbriggan')
+  }
+  for (const branch of ['Red', 'Green']) {
+    if (!data.features.some(f => f.properties.network === 'luas' && f.properties.routeShortName === branch)) {
+      throw Error('Missing Luas ' + branch)
+    }
+  }
   if (railMinLat > 53.31) {
     throw new Error(
       `Rail coverage still looks too far north (min latitude ${railMinLat.toFixed(6)}).`,

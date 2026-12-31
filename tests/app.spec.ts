@@ -23,6 +23,24 @@ async function installClipboardStub(page: import('@playwright/test').Page) {
   })
 }
 
+async function setRangeInput(
+  page: import('@playwright/test').Page,
+  testId: string,
+  value: string,
+) {
+  await page.getByTestId(testId).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value',
+    )?.set
+
+    setter?.call(input, nextValue)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, value)
+}
+
 test('loads the main map shell and postal area sidebar', async ({ page }) => {
   await page.goto('/')
 
@@ -185,7 +203,7 @@ test('selection help explains rating metrics including Value', async ({ page }) 
   await page.goto('/')
 
   await page.getByTestId('district-button-dublin-14').click()
-  await page.getByLabel('Show grade and area legend').click()
+  await page.getByLabel('Show score and area legend').click()
 
   await expect(page.getByTestId('selection-legend')).toContainText(
     'Value = Balance between housing cost and overall quality of life.',
@@ -200,6 +218,7 @@ test('selection help explains rating metrics including Value', async ({ page }) 
 
 test('sidebar can sort districts by amenities', async ({ page }) => {
   await page.goto('/')
+  await page.getByTestId('filters-toggle').click()
 
   await page.getByTestId('sort-mode').selectOption('amenities')
 
@@ -207,37 +226,58 @@ test('sidebar can sort districts by amenities', async ({ page }) => {
   await expect(page.locator('.district-card__sort-chip[data-metric=\"amenities\"]').first()).toBeVisible()
 })
 
-test('grade chips can narrow the list to grade A districts', async ({ page }) => {
+test('score range min can narrow the list to strong districts', async ({ page }) => {
   await page.goto('/')
+  await page.getByTestId('filters-toggle').click()
 
-  await page.getByTestId('grade-toggle-b').click()
-  await page.getByTestId('grade-toggle-c').click()
+  await setRangeInput(page, 'score-range-min', '3.7')
 
+  await expect(page.getByTestId('score-range-value')).toHaveText('3.7-5.0')
   await expect(page.getByTestId('district-button-dublin-4')).toBeVisible()
+  await expect(page.getByTestId('district-button-dublin-8')).toBeVisible()
   await expect(page.getByTestId('district-button-dublin-24')).toHaveCount(0)
-  await expect(page.getByTestId('district-button-routing-a94')).toBeVisible()
 })
 
-test('grade D filter is hidden when no districts currently use grade D', async ({ page }) => {
+test('score range max can focus lower scoring districts', async ({ page }) => {
   await page.goto('/')
+  await page.getByTestId('filters-toggle').click()
 
-  await expect(page.getByTestId('grade-toggle-d')).toHaveCount(0)
+  await setRangeInput(page, 'score-range-max', '3.1')
+
+  await expect(page.getByTestId('score-range-value')).toHaveText('0.0-3.1')
+  await expect(page.getByTestId('district-button-dublin-1')).toBeVisible()
+  await expect(page.getByTestId('district-button-dublin-4')).toHaveCount(0)
+  await expect(page.getByTestId('district-button-dublin-24')).toHaveCount(0)
 })
 
-test('grade presets can quickly switch to B+ filtering', async ({ page }) => {
+test('tier score presets can quickly switch filter ranges', async ({ page }) => {
   await page.goto('/')
+  await page.getByTestId('filters-toggle').click()
 
-  await page.getByTestId('grade-preset-b-plus').click()
+  await page.getByTestId('score-preset-a').click()
 
+  await expect(page.getByTestId('score-range-value')).toHaveText('3.7-5.0')
   await expect(page.getByTestId('district-button-dublin-4')).toBeVisible()
+  await expect(page.getByTestId('district-button-dublin-8')).toBeVisible()
   await expect(page.getByTestId('district-button-dublin-24')).toHaveCount(0)
-  await expect(page.getByTestId('grade-toggle-a')).toHaveAttribute('data-active', 'true')
-  await expect(page.getByTestId('grade-toggle-b')).toHaveAttribute('data-active', 'true')
-  await expect(page.getByTestId('grade-toggle-c')).toHaveAttribute('data-active', 'false')
+  await expect(page.getByTestId('score-preset-a')).toHaveAttribute('data-active', 'true')
+  await expect(page.getByTestId('score-preset-all')).toHaveAttribute('data-active', 'false')
+
+  await page.getByTestId('score-preset-b-plus').click()
+
+  await expect(page.getByTestId('score-range-value')).toHaveText('3.2-5.0')
+  await expect(page.getByTestId('district-button-dublin-16')).toBeVisible()
+  await expect(page.getByTestId('score-preset-b-plus')).toHaveAttribute('data-active', 'true')
+
+  await page.getByTestId('score-preset-all').click()
+
+  await expect(page.getByTestId('score-range-value')).toHaveText('0.0-5.0')
+  await expect(page.getByTestId('district-button-dublin-24')).toBeVisible()
 })
 
 test('lifestyle tag filter can focus coastal districts', async ({ page }) => {
   await page.goto('/')
+  await page.getByTestId('filters-toggle').click()
 
   await page.getByTestId('tag-toggle-coastal').click()
 
@@ -252,7 +292,7 @@ test('routing key areas appear in the list and selection panel', async ({ page }
   await page.getByTestId('district-button-routing-a94').click()
 
   await expect(page.getByTestId('selected-district-name')).toHaveText('A94')
-  await page.getByLabel('Show grade and area legend').click()
+  await page.getByLabel('Show score and area legend').click()
   await expect(page.getByTestId('selection-legend')).toContainText(
     'A/K codes = outer Dublin and suburban postcode zones',
   )
@@ -390,6 +430,35 @@ test('custom saved points can be added, edited and survive reload', async ({ pag
   await expect(page.getByTestId('saved-points')).toContainText('Office shortlist')
 })
 
+test('Daft shortlist creates a marker from only Daft and map links', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByTestId('daft-shortlist-add').click()
+  await expect(page.getByTestId('daft-modal')).toBeVisible()
+  await page
+    .getByTestId('daft-google-maps')
+    .fill('https://www.google.com/maps?t=k&q=53.313808,-6.250009')
+  await page
+    .getByTestId('daft-url')
+    .fill('https://www.daft.ie/for-rent/apartment-rathmines-dublin-6/123')
+  await page.getByTestId('daft-save').click()
+
+  await expect(page.getByTestId('daft-modal')).toHaveCount(0)
+  await expect(page.getByTestId('daft-shortlist')).toContainText('Apartment Rathmines Dublin 6')
+  await expect(page.locator('.daft-marker')).toHaveCount(1)
+  await expect(page.getByTestId('selected-daft-item')).toContainText('53.31381, -6.25001')
+})
+
+test('green place layer can be toggled from map settings', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.locator('.green-place-marker').first()).toBeVisible()
+  await page.getByTestId('settings-toggle').click()
+  await page.getByTestId('green-places-toggle').click()
+
+  await expect(page.locator('.green-place-marker')).toHaveCount(0)
+})
+
 test('saved point deletion asks for confirmation before removing', async ({ page }) => {
   await page.goto('/')
 
@@ -449,4 +518,243 @@ test('Portmarnock is navigated under Dublin 13 rather than K36', async ({ page }
   await page.getByRole('button', { name: 'Portmarnock Neighborhood' }).click()
 
   await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 13')
+})
+
+test('mobile sidebar, last setting and selection stay reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  const sidebar = page.getByTestId('sidebar')
+  await expect(sidebar).toHaveCSS('overflow-y', 'auto')
+  await page.getByTestId('settings-toggle').click()
+  const metro = page.getByTestId('transport-toggle-metro')
+  await metro.click()
+  await expect(metro).toBeInViewport({ ratio: 0.9 })
+  await expect(metro).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('district-button-dublin-6w').click()
+  await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 6W')
+  for (const selector of ['.map-stage', '.sidebar', '.selection-card']) {
+    const overflow = await page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth)
+    expect(overflow, selector).toBeLessThanOrEqual(1)
+  }
+  const selection = page.getByTestId('selection-popover')
+  await expect(selection).toBeInViewport({ ratio: 0.99 })
+  const mapBox = (await page.getByTestId('map-canvas').boundingBox())!
+  expect((await selection.boundingBox())!.y).toBeGreaterThan(mapBox.y + mapBox.height / 2)
+})
+
+test('a search result opens the matching place and clearing it restores the list', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('searchbox')
+  await search.fill('Shanganagh Vale')
+  await expect(page.getByTestId('sidebar-meta')).toHaveText('1 area · 1 place')
+  await page.getByText('Shanganagh Vale').click()
+  await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 18')
+  await search.clear()
+  await expect(page.getByTestId('district-button-dublin-6w')).toBeVisible()
+})
+
+test('an early coordinate search resolves once postal geometry arrives', async ({ page }) => {
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/dublin-postal-areas.geojson', async route => {
+    await ready
+    await route.continue()
+  })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  try {
+    await page.getByTestId('coordinates-toggle').click()
+    await page.getByTestId('coordinate-search-input').fill('53.2526, -6.1404')
+    await page.getByTestId('coordinate-search-submit').click()
+    await expect(page.getByTestId('selected-district-name')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 18')
+})
+
+test('incomplete shared views and malformed coordinate inputs are ignored', async ({ page }) => {
+  await page.goto('/?z=13')
+  await expect(page.getByTestId('district-label-dublin-6')).toBeInViewport()
+  await page.getByTestId('coordinates-toggle').click()
+  for (const value of ['1053, -6.25', 'Dublin 6, 12 Church Road', 'https://maps.google.com/?lat=&lng=-6']) {
+    await page.getByTestId('coordinate-search-input').fill(value)
+    await page.getByTestId('coordinate-search-submit').click()
+    await expect(page.getByTestId('coordinate-search-error')).toBeVisible()
+  }
+})
+
+test('reselecting a district restores its panel and reset clears selection', async ({ page }) => {
+  await page.goto('/')
+  const district = page.getByTestId('district-button-dublin-6')
+  await district.click()
+  await page.getByTestId('selection-toggle').click()
+  await district.click()
+  await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 6')
+  await page.getByTestId('settings-toggle').click()
+  await page.getByRole('button', { name: 'Reset view' }).click()
+  await expect(page.locator('.district-card[data-selected="true"]')).toHaveCount(0)
+  await expect(page.locator('.toolbar-button__badge')).toHaveCount(0)
+})
+
+test('Daft errors stay in the dialog and a place pin wins over the viewport', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('daft-shortlist-add').click()
+  await page.getByTestId('daft-google-maps').fill('https://www.google.com/maps/place/X/@53.33,-6.27,800m/data=!3d53.2526!4d-6.1404')
+  await page.getByTestId('daft-url').fill('https://daft.ie.example.com/123')
+  await page.getByTestId('daft-save').click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Daft.ie')
+  await page.getByTestId('daft-url').fill('https://www.daft.ie/for-rent/apartment/123')
+  await page.getByTestId('daft-save').click()
+  await expect(page.getByTestId('selected-daft-item')).toContainText('53.25260, -6.14040')
+})
+
+test('invalid and cancelled imports preserve saved points, as does cancelling map deletion', async ({ page }) => {
+  await page.goto('/')
+  const file = (points: unknown[]) => page.locator('input[type=file]').setInputFiles({
+    name: 'points.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ points })),
+  })
+  const original = { name: 'Home base', coordinates: [53.33, -6.25], icon: 'home' }
+  const next = { ...original, name: 'New base' }
+  const saved = page.getByTestId('saved-points')
+  await file([original])
+  await saved.getByText('Home base', { exact: true }).click()
+  const messages: string[] = []
+  page.on('dialog', async dialog => {
+    messages.push(dialog.message())
+    if (messages.length === 3) await dialog.accept()
+    else await dialog.dismiss()
+  })
+  await page.getByTestId('selected-saved-point-delete').click()
+  expect(messages[0]).toContain('Delete "Home base"')
+  await file([next, { ...next, coordinates: [94, 0] }])
+  await expect(saved).toContainText('Invalid point #2')
+  await file([next])
+  await expect.poll(() => messages.length).toBe(2)
+  expect(messages[1]).toContain('Replace')
+  await page.reload()
+  await expect(saved).toContainText('Home base')
+  await file([next])
+  await expect(saved).toContainText('New base')
+  await expect(saved).not.toContainText('Home base')
+})
+
+test('malformed storage survives startup, and blocked writes do not crash the map', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('dublin-map:user-saved-points', 'broken')
+    Storage.prototype.setItem = () => { throw new Error('Storage full') }
+  })
+  await page.goto('/')
+  await expect(page.getByTestId('district-label-dublin-6')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('dublin-map:user-saved-points'))).toBe('broken')
+  await page.getByTestId('sidebar-toggle-hide').click()
+  await expect(page.getByRole('alert')).toContainText('storage')
+  await expect(page.getByTestId('map-canvas')).toBeVisible()
+})
+
+test('places without exact coordinates disclose district-level navigation', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('searchbox').fill('Custom House')
+  await page.getByRole('button', { name: /Custom House.*Area view/ }).click()
+  await expect(page.getByTestId('selected-district-name')).toHaveText('Dublin 1')
+})
+
+test('extended labels and park pins stay separate at three zoom levels', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dublin-map:district-label-mode', '"extended"'))
+  for (const z of [11, 12, 13]) {
+    await page.goto('/?lat=53.32&lng=-6.21&z=' + z)
+    await expect(page.locator('.district-label--extended').first()).toBeVisible()
+    await expect(page.locator('.green-place-marker__pin').first()).toBeVisible()
+    const collisions = await page.locator('.district-label,.green-place-marker__pin').evaluateAll(nodes => {
+      const boxes = nodes.map(node => node.getBoundingClientRect())
+      return boxes.filter((a, i) => boxes.slice(i + 1).some(b =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+      )).length
+    })
+    expect(collisions).toBe(0)
+  }
+  const label = page.getByTestId('district-label-dublin-4')
+  await expect(label.locator('.district-label__summary')).toContainText('D4')
+  await expect(label.locator('.district-label__summary .district-label__score')).toBeVisible()
+  await expect(label.locator('.district-label__metric')).toHaveCount(6)
+  expect((await label.boundingBox())!.height).toBeLessThanOrEqual(45)
+})
+
+test('all transport networks draw separately and rail lets clicks through to the area', async ({ page }) => {
+  await page.goto('/?lat=53.32&lng=-6.21&z=13')
+  await page.getByTestId('settings-toggle').click()
+  const help = page.getByRole('button', { name: 'About map layers' })
+  await expect(page.locator('#layer-help')).toBeHidden()
+  await help.click()
+  await expect(page.locator('#layer-help')).toBeVisible()
+  await help.click()
+  for (const key of ['metro', 'bus']) await page.getByTestId('transport-toggle-' + key).click()
+  await page.getByTestId('settings-toggle').click()
+  for (const key of ['rail', 'luas', 'bus', 'metro']) {
+    const canvas = page.locator('.leaflet-transport-' + key + '-pane canvas')
+    await expect(canvas).toBeVisible()
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) =>
+      el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data.some(v => v > 0),
+    )).toBe(true)
+  }
+  const point = await page.locator('.leaflet-transport-rail-pane canvas').evaluate((el: HTMLCanvasElement) => {
+    const box = el.getBoundingClientRect()
+    const pixels = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
+    for (let y = 0; y < el.height; y += 2) {
+      for (let x = 0; x < el.width; x += 2) {
+        if (pixels[4 * (y * el.width + x) + 3] < 180) continue
+        const left = box.x + x * box.width / el.width
+        const top = box.y + y * box.height / el.height
+        if (top > 160 && top < 520 &&
+            document.elementFromPoint(left, top)?.matches('.leaflet-overlay-pane canvas')) return { left, top }
+      }
+    }
+    throw Error('No clickable rail line found')
+  })
+  await page.mouse.click(point.left, point.top)
+  await expect(page.getByTestId('area-facts')).toBeVisible()
+})
+
+test('D06 and D6W open distinct facts and Garda data never carries across areas', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('searchbox')
+  await search.fill('D06')
+  await expect(page.getByTestId('district-button-dublin-6w')).toHaveCount(0)
+  await page.getByTestId('district-button-dublin-6').click()
+  const facts = page.getByTestId('area-facts')
+  await expect(facts).toContainText('D06')
+  await facts.getByText('Parks & transport').click()
+  await expect(facts.getByText(/Beechwood/)).toBeVisible()
+  const crime = facts.getByText('Recorded crime by Garda station')
+  await crime.click()
+  await expect(facts.getByRole('table', { name: /Rathmines/ })).toBeVisible()
+  await expect(facts.getByLabel('Garda station').locator('option')).toHaveCount(41)
+  await search.fill('D6W')
+  await page.getByTestId('district-button-dublin-6w').click()
+  await expect(facts).toContainText('D6W')
+  await crime.click()
+  await expect(facts.getByRole('table', { name: /Terenure/ })).toBeVisible()
+  await search.fill('D16')
+  await page.getByTestId('district-button-dublin-16').click()
+  await crime.click()
+  await expect(facts.getByText(/No matching station/)).toBeVisible()
+  await expect(facts.locator('table')).toHaveCount(0)
+  await facts.getByLabel('Garda station').selectOption({ label: 'Rathmines' })
+  await expect(facts.getByRole('table', { name: /Rathmines/ })).toBeVisible()
+})
+
+test('compact selection expands for reading on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.getByTestId('district-button-dublin-6w').click()
+  const card = page.getByTestId('selection-popover')
+  const compact = (await card.boundingBox())!.height
+  await card.getByRole('button', { name: 'Expand', exact: true }).click()
+  await card.getByText('Recorded crime by Garda station').click()
+  await card.locator('table').scrollIntoViewIfNeeded()
+  await expect(card.locator('thead th').last()).toHaveCSS('white-space', 'nowrap')
+  expect((await card.boundingBox())!.height).toBeGreaterThan(compact)
+  expect(await card.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  await card.getByRole('button', { name: 'Collapse', exact: true }).click()
+  await expect(card).toHaveAttribute('data-expanded', 'false')
 })

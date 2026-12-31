@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { alignPostalSeams } from './postal-seams.js'
 import { DOMParser } from '@xmldom/xmldom'
 import { kml as kmlToGeoJSON } from '@tmcw/togeojson'
 
@@ -247,6 +248,7 @@ async function main() {
   }
 
   const features = expectedAreas.map((area) => featureMap.get(area.id))
+  alignPostalSeams(features)
 
   await mkdir(path.dirname(geoJsonOutputPath), { recursive: true })
   await writeFile(

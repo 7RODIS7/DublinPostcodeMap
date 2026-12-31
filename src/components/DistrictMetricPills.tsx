@@ -1,4 +1,10 @@
-import { clampRating, getOverallScore, ratingMetricLabels, ratingMetricOrder } from '../lib/districtRatings'
+import {
+  clampRating,
+  getOverallGrade,
+  getOverallScore,
+  ratingMetricLabels,
+  ratingMetricOrder,
+} from '../lib/districtRatings'
 import type { DistrictRatings } from '../types/districts'
 
 type DistrictMetricPillsProps = {
@@ -10,15 +16,17 @@ export function DistrictMetricPills({
   ratings,
   compact = false,
 }: DistrictMetricPillsProps) {
+  const tier = getOverallGrade(ratings)
+
   return (
     <div className="metric-grid" data-compact={compact}>
       <article
         className="metric-card metric-card--overall"
-        data-grade={ratings.overall.toLowerCase()}
+        data-grade={tier.toLowerCase()}
       >
-        <span className="metric-card__label">Overall</span>
+        <span className="metric-card__label">Fit score</span>
         <strong className="metric-card__value">{getOverallScore(ratings)}/5</strong>
-        <small className="metric-card__caption">Weighted snapshot</small>
+        <small className="metric-card__caption">Metric average</small>
       </article>
 
       {ratingMetricOrder.map((metricKey) => (

@@ -18,7 +18,7 @@ function getRingArea(ring: number[][]): number {
 }
 
 function getPolygonArea(polygon: number[][][]): number {
-  return polygon.reduce((sum, ring) => sum + getRingArea(ring), 0)
+  return getRingArea(polygon[0]) - polygon.slice(1).reduce((sum, ring) => sum + getRingArea(ring), 0)
 }
 
 export function getBestPolygon(geometry: Polygon | MultiPolygon): number[][][] {

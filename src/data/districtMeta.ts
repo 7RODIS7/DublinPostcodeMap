@@ -1,4 +1,5 @@
 import type { DistrictMetadata, DistrictRatings } from '../types/districts'
+import { getOverallGrade } from '../lib/districtRatings'
 import { districtLifestyleTagsById } from './districtTags'
 import { greenScoresById } from './generatedGreenScores'
 
@@ -72,6 +73,11 @@ function district(
     lifestyleTags.includes('coastal') && typeof generatedParks === 'number' && generatedParks < 3
       ? 3
       : (generatedParks ?? config.ratings.metrics.parks ?? 3)
+  const metrics = {
+    ...config.ratings.metrics,
+    amenities,
+    parks,
+  }
 
   return {
     zoneType: 'legacy-district',
@@ -79,11 +85,11 @@ function district(
     ...config,
     ratings: {
       ...config.ratings,
-      metrics: {
-        ...config.ratings.metrics,
-        amenities,
-        parks,
-      },
+      overall: getOverallGrade({
+        ...config.ratings,
+        metrics,
+      }),
+      metrics,
     },
   }
 }

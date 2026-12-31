@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { runnerImport } from 'vite'
 
 const validationCheckpoints = [
   {
@@ -48,28 +49,6 @@ const validationCheckpoints = [
   },
 ]
 
-function parseSubareas(text) {
-  const items = []
-
-  for (const match of text.matchAll(
-    /(street|neighborhood|point)\('([^']+)', '([^']+)', '([^']+)'(?:, \[([^\]]+)\])?/g,
-  )) {
-    const coordinates = match[5]
-      ? match[5].split(',').map((value) => Number(value.trim()))
-      : null
-
-    items.push({
-      kind: match[1],
-      id: match[2],
-      name: match[3],
-      districtId: match[4],
-      coordinates,
-    })
-  }
-
-  return items
-}
-
 function pointInRing(point, ring) {
   const [lat, lng] = point
   let inside = false
@@ -115,24 +94,46 @@ function pointInGeometry(point, geometry) {
 }
 
 const geojson = JSON.parse(fs.readFileSync('public/data/dublin-postal-areas.geojson', 'utf8'))
-const subareas = parseSubareas(fs.readFileSync('src/data/subareas.ts', 'utf8'))
+// Validate the app's actual exports, including names with apostrophes and multiline entries.
+const { module: { districtSubareas: subareas } } = await runnerImport('./src/data/subareas.ts', { configFile: false })
+const { module: { greenPlaces } } = await runnerImport('./src/data/greenPlaces.ts', { configFile: false })
 const featureById = new Map(geojson.features.map((feature) => [feature.properties.id, feature]))
-const checkpoints = [
-  ...subareas
-    .filter((subarea) => subarea.coordinates)
-    .map((subarea) => ({
-      name: subarea.name,
-      districtId: subarea.districtId,
-      coordinates: subarea.coordinates,
-    })),
-  ...validationCheckpoints,
-]
 const invalid = []
+for (const [label, items] of [['subareas', subareas], ['green places', greenPlaces]]) {
+  if (!items.length) invalid.push(`No ${label} to validate`)
+  const ids = new Set()
+  for (const item of items) {
+    if (!item.id || ids.has(item.id)) invalid.push(`Invalid or duplicate ID in ${label}: ${item.id}`)
+    ids.add(item.id)
+    if (item.coordinates === undefined && !featureById.has(item.districtId)) {
+      invalid.push(`${item.name}: unknown district ${item.districtId}`)
+    }
+  }
+}
+const located = subareas.filter((area) => area.coordinates !== undefined)
+const { module: { getFeatureLabelPlacement } } = await runnerImport('./src/lib/geo.ts', { configFile: false })
+const anchors = geojson.features.map(feature => ({
+  name: feature.properties.sourceId,
+  districtId: feature.properties.id,
+  coordinates: getFeatureLabelPlacement(feature).coordinates,
+}))
+const facts = JSON.parse(fs.readFileSync('src/data/areaFacts.json', 'utf8'))
+if (featureById.size !== 34 || Object.keys(facts.byId).length !== featureById.size) invalid.push('Unexpected area count')
+for (const anchor of anchors) {
+  if (facts.byId[anchor.districtId]?.code !== anchor.name) invalid.push('Unmatched routing key ' + anchor.name)
+}
+const checkpoints = [...located, ...greenPlaces, ...validationCheckpoints, ...anchors]
 
 for (const checkpoint of checkpoints) {
   const feature = featureById.get(checkpoint.districtId)
   if (!feature) {
     invalid.push(`${checkpoint.name}: unknown district ${checkpoint.districtId}`)
+    continue
+  }
+
+  if (!Array.isArray(checkpoint.coordinates) || checkpoint.coordinates.length !== 2 ||
+      !checkpoint.coordinates.every(Number.isFinite)) {
+    invalid.push(`${checkpoint.name}: invalid coordinates`)
     continue
   }
 
@@ -163,5 +164,5 @@ if (invalid.length > 0) {
 }
 
 console.log(
-  `Validated ${subareas.length} subareas and ${validationCheckpoints.length} seam checkpoints against ${geojson.features.length} postal areas.`,
+  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} seam checkpoints plus ${anchors.length} label anchors against ${geojson.features.length} postal areas.`,
 )

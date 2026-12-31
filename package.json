@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "fetch:districts": "node scripts/fetch-dublin-postal.js",
     "fetch:transport": "node scripts/fetch-dublin-transport.js",
+    "prepare:areas": "node scripts/prepare-area-facts.js",
     "fetch:green": "node scripts/fetch-dublin-green.js",
     "validate:subareas": "node scripts/validate-subareas.js",
     "validate:transport": "node scripts/validate-transport.js",

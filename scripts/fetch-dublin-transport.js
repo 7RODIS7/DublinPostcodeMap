@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -13,8 +13,8 @@ const geoJsonOutputPath = path.join(repositoryRoot, 'public', 'data', 'dublin-tr
 const dublinBounds = {
   minLng: -6.56,
   maxLng: -5.95,
-  minLat: 53.18,
-  maxLat: 53.56,
+  minLat: 53.16,
+  maxLat: 53.67,
 }
 
 const gtfsSources = [
@@ -267,7 +267,8 @@ function routeMatchesSelection(source, route) {
         return route.route_short_name === selector.shortName
       }
 
-      return route.route_long_name === selector.longName
+      // Newer GTFS exports append direction suffixes, sometimes twice.
+      return route.route_long_name.replace(/( - (Inbound|Outbound))+$/i, '') === selector.longName
     })
   }
 
@@ -334,10 +335,11 @@ function collectAllShapeIdsByRoute(trips, selectedRouteIds) {
   )
 }
 
-function buildShapeMap(shapeRows) {
+function buildShapeMap(shapeRows, selectedShapes) {
   const pointsByShapeId = new Map()
 
   for (const row of shapeRows) {
+    if (!selectedShapes.has(row.shape_id)) continue
     const latitude = parseNumber(row.shape_pt_lat)
     const longitude = parseNumber(row.shape_pt_lon)
     const sequence = parseNumber(row.shape_pt_sequence)
@@ -413,30 +415,44 @@ function normalizeLineStrings(geometry) {
   return []
 }
 
-function dedupeLineStrings(lineStrings) {
-  const seen = new Set()
-  const deduped = []
-
-  for (const lineString of lineStrings) {
-    const key = JSON.stringify(lineString)
-    if (seen.has(key)) {
-      continue
+// Multiple trips often trace the same track in either direction. Split at
+// repeated edges instead of drawing a straight line across the skipped section.
+function uniquePaths(lines, seen = new Set()) {
+  const paths = []
+  for (const line of lines) {
+    let path = []
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1]
+      const b = line[i]
+      const left = a.join(',')
+      const right = b.join(',')
+      if (left === right) continue
+      const key = left < right ? left + ':' + right : right + ':' + left
+      if (seen.has(key)) {
+        path = []
+        continue
+      }
+      seen.add(key)
+      if (!path.length) {
+        path = [a]
+        paths.push(path)
+      }
+      path.push(b)
     }
-
-    seen.add(key)
-    deduped.push(lineString)
   }
-
-  return deduped
+  return paths
 }
 
+const cached = process.argv.includes('--cached')
 async function appendMetroLinkFeature(features) {
-  console.log('Fetching MetroLink alignment...')
-  const rawAlignment = await fetchJson(metroLinkSource.alignmentUrl)
+  console.log(cached ? 'Reading cached MetroLink alignment...' : 'Fetching MetroLink alignment...')
   const rawOutputPath = path.join(rawOutputDirectory, metroLinkSource.rawOutputName)
-  await writeFile(rawOutputPath, JSON.stringify(rawAlignment, null, 2))
+  const rawAlignment = cached
+    ? JSON.parse(await readFile(rawOutputPath, 'utf8'))
+    : await fetchJson(metroLinkSource.alignmentUrl)
+  if (!cached) await writeFile(rawOutputPath, JSON.stringify(rawAlignment, null, 2))
 
-  const lineStrings = dedupeLineStrings(
+  const lineStrings = uniquePaths(
     rawAlignment.features.flatMap((feature) =>
       normalizeLineStrings(feature.geometry).flatMap((lineString) =>
         clipShapeToBounds(lineString, dublinBounds),
@@ -474,11 +490,15 @@ async function main() {
   await mkdir(rawOutputDirectory, { recursive: true })
 
   for (const source of gtfsSources) {
-    const zipBuffer = await fetchGtfsZip(source)
     const rawZipPath = path.join(rawOutputDirectory, `${source.id}.zip`)
-    await writeFile(rawZipPath, zipBuffer)
+    const snapshot = process.env.GTFS_SNAPSHOT
+    const inputPath = snapshot ? path.join(snapshot, path.basename(source.url)) : rawZipPath
+    const zipBuffer = cached ? await readFile(inputPath) : await fetchGtfsZip(source)
+    if (!cached) await writeFile(rawZipPath, zipBuffer)
 
-    const archive = unzipSync(new Uint8Array(zipBuffer))
+    const archive = unzipSync(new Uint8Array(zipBuffer), {
+      filter: ({ name }) => ['routes.txt', 'trips.txt', 'shapes.txt'].includes(name),
+    })
     const routes = parseCsvFromZip(archive, 'routes.txt')
     const trips = parseCsvFromZip(archive, 'trips.txt')
     const shapes = parseCsvFromZip(archive, 'shapes.txt')
@@ -489,7 +509,8 @@ async function main() {
       source.selectionStrategy === 'all-shapes'
         ? collectAllShapeIdsByRoute(trips, selectedRouteIds)
         : pickRepresentativeShapeIds(trips, selectedRouteIds)
-    const shapeMap = buildShapeMap(shapes)
+    const shapeMap = buildShapeMap(shapes, new Set([...shapeIdsByRoute.values()].flat()))
+    const tracks = new Set()
 
     for (const route of selectedRoutes) {
       const shapeIds = shapeIdsByRoute.get(route.route_id)
@@ -507,24 +528,25 @@ async function main() {
         clippedLineStrings.push(...clipShapeToBounds(shapePoints, dublinBounds))
       }
 
-      const dedupedLineStrings = dedupeLineStrings(clippedLineStrings)
+      const dedupedLineStrings = uniquePaths(clippedLineStrings, source.network === 'rail' ? tracks : undefined)
 
       if (dedupedLineStrings.length === 0) {
         continue
       }
 
+      const routeLongName = route.route_long_name.replace(/( - (?:Inbound|Outbound))\1+$/i, '$1')
       features.push({
         type: 'Feature',
         properties: {
-          id: `${source.id}-${route.route_short_name}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+          id: `${source.id}-${route.route_id}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
           network: source.network,
           label:
             source.network === 'luas'
               ? `Luas ${route.route_short_name}`
-              : `${route.route_short_name} ${route.route_long_name}`.trim(),
+              : `${route.route_short_name} ${routeLongName}`.trim(),
           operator: source.operator,
           routeShortName: route.route_short_name,
-          routeLongName: route.route_long_name,
+          routeLongName,
           color: deriveTransportColor(source.network, route.route_short_name),
           status: 'operational',
         },
@@ -561,8 +583,6 @@ async function main() {
         bounds: dublinBounds,
         features,
       },
-      null,
-      2,
     ),
   )
 

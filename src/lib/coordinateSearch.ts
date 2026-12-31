@@ -6,7 +6,7 @@ export type ParsedCoordinateInput = {
 const QUERY_PARAM_KEYS = ['query', 'q', 'll', 'center', 'destination', 'origin']
 
 function toFiniteNumber(raw: string | null): number | null {
-  if (!raw) {
+  if (!raw?.trim()) {
     return null
   }
 
@@ -26,6 +26,11 @@ function isValidCoordinates(lat: number, lng: number): boolean {
   return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
 }
 
+export function isCoordinatePair(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 &&
+    value.every(Number.isFinite) && isValidCoordinates(value[0], value[1])
+}
+
 function buildParsedCoordinateInput(
   lat: number | null,
   lng: number | null,
@@ -42,39 +47,21 @@ function buildParsedCoordinateInput(
 }
 
 function extractCoordinatesFromText(text: string): ParsedCoordinateInput | null {
-  const atPattern =
-    /@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)(?:,(\d+(?:\.\d+)?))?z?/i
-  const atMatch = text.match(atPattern)
-  if (atMatch) {
-    return buildParsedCoordinateInput(
-      toFiniteNumber(atMatch[1]),
-      toFiniteNumber(atMatch[2]),
-      toFiniteNumber(atMatch[3] ?? null),
-    )
+  // A place link can contain both the map viewport (@) and the actual pin (!3d…!4d).
+  const pin = text.match(/!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)(?![\d.])/i)
+  const viewport = text.match(/@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)(?![\d.])(?:,(\d+(?:\.\d+)?)z)?/i)
+  const match = pin ?? viewport ?? text.trim().match(
+    /^([+-]?\d{1,3}(?:\.\d+)?)(?:\s*,\s*|\s+)([+-]?\d{1,3}(?:\.\d+)?)$/,
+  )
+  if (!match) {
+    return null
   }
 
-  const dataPattern = /!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/i
-  const dataMatch = text.match(dataPattern)
-  if (dataMatch) {
-    return buildParsedCoordinateInput(
-      toFiniteNumber(dataMatch[1]),
-      toFiniteNumber(dataMatch[2]),
-    )
-  }
-
-  const pairPattern = /(-?\d{1,3}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)/g
-  for (const match of text.matchAll(pairPattern)) {
-    const parsed = buildParsedCoordinateInput(
-      toFiniteNumber(match[1]),
-      toFiniteNumber(match[2]),
-    )
-
-    if (parsed) {
-      return parsed
-    }
-  }
-
-  return null
+  return buildParsedCoordinateInput(
+    toFiniteNumber(match[1]),
+    toFiniteNumber(match[2]),
+    toFiniteNumber(viewport?.[3] ?? null),
+  )
 }
 
 export function parseCoordinateInput(rawInput: string): ParsedCoordinateInput | null {

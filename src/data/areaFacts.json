@@ -1,0 +1,1520 @@
+{
+  "priceMonth": "2026 October",
+  "crimeYear": 2025,
+  "railFeed": "20261230",
+  "parksDate": "2026-03-15",
+  "byId": {
+    "dublin-1": {
+      "code": "D01",
+      "median": 373500,
+      "rail": [
+        "Connolly",
+        "Docklands"
+      ],
+      "luas": [
+        "Abbey St.",
+        "Busáras",
+        "Connolly",
+        "Dominick",
+        "George's Dock",
+        "Jervis",
+        "Marlborough",
+        "Mayor Square",
+        "O'Connell - GPO",
+        "O'Connell Upr.",
+        "Parnell",
+        "Spencer Dock",
+        "The Point"
+      ],
+      "parks": [
+        "Mountjoy Square Park",
+        "King's Inns Park",
+        "Diamond Park"
+      ],
+      "stations": [
+        "62202",
+        "62301"
+      ]
+    },
+    "dublin-2": {
+      "code": "D02",
+      "median": 501000,
+      "rail": [
+        "Dublin Pearse",
+        "Tara Street"
+      ],
+      "luas": [
+        "Charlemont",
+        "Dawson",
+        "Harcourt",
+        "St. Stephen's Green",
+        "Trinity",
+        "Westmoreland"
+      ],
+      "parks": [
+        "St Stephen's Green",
+        "Iveagh Gardens",
+        "Merrion Square Park"
+      ],
+      "stations": [
+        "61202"
+      ]
+    },
+    "dublin-3": {
+      "code": "D03",
+      "median": 530000,
+      "rail": [
+        "Clontarf Road"
+      ],
+      "luas": [],
+      "parks": [
+        "Fairview Park",
+        "Bram Stoker Park",
+        "St Gabriels Green"
+      ],
+      "stations": [
+        "63401"
+      ]
+    },
+    "dublin-4": {
+      "code": "D04",
+      "median": 700000,
+      "rail": [
+        "Grand Canal Dock",
+        "Lansdowne Road",
+        "Sandymount",
+        "Sydney Parade"
+      ],
+      "luas": [],
+      "parks": [
+        "Herbert Park",
+        "Ringsend Park",
+        "Seán Moore Park"
+      ],
+      "stations": [
+        "61101",
+        "61102"
+      ]
+    },
+    "dublin-5": {
+      "code": "D05",
+      "median": 516000,
+      "rail": [
+        "Harmonstown",
+        "Kilbarrack",
+        "Killester",
+        "Raheny"
+      ],
+      "luas": [],
+      "parks": [
+        "St Anne's Park",
+        "Rockfield Park",
+        "Mayfield Park"
+      ],
+      "stations": [
+        "63301",
+        "63403"
+      ]
+    },
+    "dublin-6": {
+      "code": "D06",
+      "median": 770500,
+      "rail": [],
+      "luas": [
+        "Beechwood",
+        "Charlemont",
+        "Cowper",
+        "Milltown",
+        "Ranelagh"
+      ],
+      "parks": [
+        "Dartry Park",
+        "Herzog Park",
+        "Belgrave Square"
+      ],
+      "stations": [
+        "64301"
+      ]
+    },
+    "dublin-6w": {
+      "code": "D6W",
+      "median": 738500,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Tymon Park",
+        "Bushy Park",
+        "Mount Argus Park"
+      ],
+      "stations": [
+        "64302"
+      ]
+    },
+    "dublin-7": {
+      "code": "D07",
+      "median": 449835,
+      "rail": [
+        "Broombridge",
+        "Pelletstown"
+      ],
+      "luas": [
+        "Broadstone",
+        "Broombridge",
+        "Cabra",
+        "Four Courts",
+        "Grangegorman",
+        "Museum",
+        "Phibsborough",
+        "Smithfield"
+      ],
+      "parks": [
+        "John Paul II Park",
+        "Martin Savage Park",
+        "Ashington Park"
+      ],
+      "stations": [
+        "62101",
+        "62203",
+        "66102"
+      ]
+    },
+    "dublin-8": {
+      "code": "D08",
+      "median": 415000,
+      "rail": [
+        "Dublin Heuston"
+      ],
+      "luas": [
+        "Fatima",
+        "Heuston",
+        "James's",
+        "Rialto"
+      ],
+      "parks": [
+        "Phoenix Park",
+        "Royal Hospital Kilmainham",
+        "Irish National War Memorial Gardens"
+      ],
+      "stations": [
+        "61301",
+        "61302"
+      ]
+    },
+    "dublin-9": {
+      "code": "D09",
+      "median": 495000,
+      "rail": [
+        "Drumcondra"
+      ],
+      "luas": [],
+      "parks": [
+        "Santry Demesne",
+        "Albert College Park",
+        "Ellenfield Park"
+      ],
+      "stations": [
+        "63201",
+        "63203"
+      ]
+    },
+    "dublin-10": {
+      "code": "D10",
+      "median": 340000,
+      "rail": [
+        "Park West and Cherry Orchard"
+      ],
+      "luas": [],
+      "parks": [
+        "The Lawns",
+        "California Hills Park",
+        "Cherry Orchard Park"
+      ],
+      "stations": [
+        "66201"
+      ]
+    },
+    "dublin-11": {
+      "code": "D11",
+      "median": 363250,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Poppintree Park",
+        "Tolka Valley Park",
+        "Johnstown Park"
+      ],
+      "stations": [
+        "66103"
+      ]
+    },
+    "dublin-12": {
+      "code": "D12",
+      "median": 487000,
+      "rail": [],
+      "luas": [
+        "Blackhorse",
+        "Bluebell",
+        "Drimnagh",
+        "Goldenbridge",
+        "Kylemore",
+        "Suir Road"
+      ],
+      "parks": [
+        "Eamonn Ceannt Park",
+        "Walkinstown Park",
+        "Brickfield Park"
+      ],
+      "stations": [
+        "64101",
+        "64102"
+      ]
+    },
+    "dublin-13": {
+      "code": "D13",
+      "median": 530000,
+      "rail": [
+        "Bayside",
+        "Clongriffin",
+        "Howth",
+        "Howth Junction and Donaghmede",
+        "Portmarnock",
+        "Sutton"
+      ],
+      "luas": [],
+      "parks": [
+        "Father Collins Park",
+        "Seagrange Park",
+        "Racecourse Park"
+      ],
+      "stations": [
+        "63402"
+      ]
+    },
+    "dublin-14": {
+      "code": "D14",
+      "median": 765000,
+      "rail": [],
+      "luas": [
+        "Dundrum",
+        "Kilmacud",
+        "Windy Arbour"
+      ],
+      "parks": [
+        "Loreto Park",
+        "Rathfarnham Castle Park",
+        "Dodder Valley Park"
+      ],
+      "stations": [
+        "64201",
+        "65102"
+      ]
+    },
+    "dublin-15": {
+      "code": "D15",
+      "median": 445000,
+      "rail": [
+        "Ashtown",
+        "Castleknock",
+        "Clonsilla",
+        "Coolmine",
+        "Hansfield",
+        "Navan Road Parkway"
+      ],
+      "luas": [],
+      "parks": [
+        "Farmleigh",
+        "Millennium Park",
+        "Porterstown Park"
+      ],
+      "stations": [
+        "66101"
+      ]
+    },
+    "dublin-16": {
+      "code": "D16",
+      "median": 660000,
+      "rail": [],
+      "luas": [
+        "Balally",
+        "Kilmacud"
+      ],
+      "parks": [
+        "Marlay Park",
+        "St Enda's Park",
+        "Dodder Valley Park"
+      ],
+      "stations": []
+    },
+    "dublin-17": {
+      "code": "D17",
+      "median": 337000,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Belcamp Park",
+        "Darndale Park",
+        "Stardust Memorial Park"
+      ],
+      "stations": []
+    },
+    "dublin-18": {
+      "code": "D18",
+      "median": 601972,
+      "rail": [
+        "Shankill"
+      ],
+      "luas": [
+        "Ballyogan",
+        "Brides Glen",
+        "Carrickmines",
+        "Central Park",
+        "Cherrywood",
+        "Glencairn",
+        "Laughanstown",
+        "Leopardstown",
+        "Sandyford",
+        "Stillorgan",
+        "The Gallops"
+      ],
+      "parks": [
+        "Cabinteely Park",
+        "Fernhill Park and Gardens",
+        "Shanganagh Park"
+      ],
+      "stations": [
+        "65201",
+        "65205"
+      ]
+    },
+    "dublin-20": {
+      "code": "D20",
+      "median": 480000,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Waterstown",
+        "Glenaulin Park",
+        "Drumfinn Gaels Park"
+      ],
+      "stations": []
+    },
+    "dublin-22": {
+      "code": "D22",
+      "median": 421720,
+      "rail": [
+        "Clondalkin Fonthill"
+      ],
+      "luas": [
+        "Red Cow"
+      ],
+      "parks": [
+        "Corkagh Park",
+        "Balgaddy Park",
+        "Saint Cuthbert's Park"
+      ],
+      "stations": [
+        "66202",
+        "66302"
+      ]
+    },
+    "dublin-24": {
+      "code": "D24",
+      "median": 432500,
+      "rail": [],
+      "luas": [
+        "Belgard",
+        "Cheeverstown",
+        "Citywest",
+        "Cookstown",
+        "Fettercairn",
+        "Fortunestown",
+        "Hospital",
+        "Kingswood",
+        "Saggart",
+        "Tallaght"
+      ],
+      "parks": [
+        "Kiltipper Park",
+        "Rathcoole Park",
+        "Tymon Park"
+      ],
+      "stations": [
+        "64202",
+        "66203"
+      ]
+    },
+    "routing-a94": {
+      "code": "A94",
+      "median": 845000,
+      "rail": [
+        "Blackrock",
+        "Booterstown",
+        "Salthill and Monkstown",
+        "Seapoint"
+      ],
+      "luas": [
+        "Sandyford"
+      ],
+      "parks": [
+        "Clonkeen Park",
+        "Rockfield Park",
+        "Blackrock Park"
+      ],
+      "stations": [
+        "65101"
+      ]
+    },
+    "routing-a96": {
+      "code": "A96",
+      "median": 715000,
+      "rail": [
+        "Dalkey",
+        "Dun Laoghaire (Mallin)",
+        "Glenageary",
+        "Killiney",
+        "Sandycove and Glasthule"
+      ],
+      "luas": [],
+      "parks": [
+        "Killiney Hill Park",
+        "Kilbogget Park",
+        "Loughlinstown Linear Park"
+      ],
+      "stations": [
+        "65203"
+      ]
+    },
+    "routing-k32": {
+      "code": "K32",
+      "median": 366000,
+      "rail": [
+        "Balbriggan",
+        "Gormanston Stn"
+      ],
+      "luas": [],
+      "parks": [],
+      "stations": [
+        "63101"
+      ]
+    },
+    "routing-k34": {
+      "code": "K34",
+      "median": 575000,
+      "rail": [
+        "Skerries"
+      ],
+      "luas": [],
+      "parks": [],
+      "stations": [
+        "63105"
+      ]
+    },
+    "routing-k36": {
+      "code": "K36",
+      "median": 500000,
+      "rail": [
+        "Donabate",
+        "Malahide"
+      ],
+      "luas": [],
+      "parks": [
+        "Newbridge House and Demesne",
+        "Malahide Castle",
+        "Turveyland Adventure Centre"
+      ],
+      "stations": [
+        "63302"
+      ]
+    },
+    "routing-k45": {
+      "code": "K45",
+      "median": 499949,
+      "rail": [
+        "Rush and Lusk"
+      ],
+      "luas": [],
+      "parks": [
+        "Lusk Recreational Hub",
+        "Orlynn Park Green",
+        "Racecourse Commons"
+      ],
+      "stations": [
+        "63103"
+      ]
+    },
+    "routing-k56": {
+      "code": "K56",
+      "median": 485000,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Kenure Woods",
+        "Tayleurs Point Field (The Fairy Field)",
+        "Hand Park"
+      ],
+      "stations": []
+    },
+    "routing-k67": {
+      "code": "K67",
+      "median": 499999,
+      "rail": [],
+      "luas": [],
+      "parks": [
+        "Ward River Valley Park",
+        "Balheary Park",
+        "Kettles Memorial Park"
+      ],
+      "stations": [
+        "63202",
+        "63303"
+      ]
+    },
+    "routing-k78": {
+      "code": "K78",
+      "median": 500000,
+      "rail": [
+        "Adamstown",
+        "Kishoge"
+      ],
+      "luas": [],
+      "parks": [
+        "Saint Catherine's Park",
+        "Griffeen Valley Park",
+        "Airlie Park"
+      ],
+      "stations": [
+        "66301"
+      ]
+    },
+    "routing-a41": {
+      "code": "A41",
+      "median": 850000,
+      "rail": [],
+      "luas": [],
+      "parks": [],
+      "stations": []
+    },
+    "routing-a42": {
+      "code": "A42",
+      "median": 500000,
+      "rail": [],
+      "luas": [],
+      "parks": [],
+      "stations": [
+        "63102"
+      ]
+    },
+    "routing-a45": {
+      "code": "A45",
+      "median": 542500,
+      "rail": [],
+      "luas": [],
+      "parks": [],
+      "stations": []
+    }
+  },
+  "stationData": [
+    {
+      "code": "63101",
+      "name": "Balbriggan",
+      "counts": [
+        [
+          70,
+          69
+        ],
+        [
+          357,
+          378
+        ],
+        [
+          18,
+          7
+        ],
+        [
+          160,
+          148
+        ]
+      ]
+    },
+    {
+      "code": "66201",
+      "name": "Ballyfermot",
+      "counts": [
+        [
+          52,
+          56
+        ],
+        [
+          515,
+          619
+        ],
+        [
+          23,
+          19
+        ],
+        [
+          183,
+          182
+        ]
+      ]
+    },
+    {
+      "code": "63201",
+      "name": "Ballymun",
+      "counts": [
+        [
+          71,
+          87
+        ],
+        [
+          447,
+          488
+        ],
+        [
+          27,
+          31
+        ],
+        [
+          126,
+          165
+        ]
+      ]
+    },
+    {
+      "code": "65101",
+      "name": "Blackrock",
+      "counts": [
+        [
+          60,
+          74
+        ],
+        [
+          484,
+          369
+        ],
+        [
+          9,
+          6
+        ],
+        [
+          115,
+          99
+        ]
+      ]
+    },
+    {
+      "code": "66101",
+      "name": "Blanchardstown",
+      "counts": [
+        [
+          205,
+          208
+        ],
+        [
+          1987,
+          2141
+        ],
+        [
+          81,
+          72
+        ],
+        [
+          340,
+          379
+        ]
+      ]
+    },
+    {
+      "code": "62101",
+      "name": "Bridewell Dublin",
+      "counts": [
+        [
+          114,
+          96
+        ],
+        [
+          1075,
+          1033
+        ],
+        [
+          64,
+          39
+        ],
+        [
+          568,
+          599
+        ]
+      ]
+    },
+    {
+      "code": "65201",
+      "name": "Cabinteely",
+      "counts": [
+        [
+          56,
+          107
+        ],
+        [
+          631,
+          570
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          73,
+          102
+        ]
+      ]
+    },
+    {
+      "code": "66102",
+      "name": "Cabra",
+      "counts": [
+        [
+          31,
+          38
+        ],
+        [
+          472,
+          374
+        ],
+        [
+          13,
+          20
+        ],
+        [
+          78,
+          85
+        ]
+      ]
+    },
+    {
+      "code": "66202",
+      "name": "Clondalkin",
+      "counts": [
+        [
+          92,
+          86
+        ],
+        [
+          900,
+          913
+        ],
+        [
+          32,
+          41
+        ],
+        [
+          203,
+          213
+        ]
+      ]
+    },
+    {
+      "code": "63401",
+      "name": "Clontarf",
+      "counts": [
+        [
+          102,
+          99
+        ],
+        [
+          705,
+          760
+        ],
+        [
+          15,
+          17
+        ],
+        [
+          142,
+          146
+        ]
+      ]
+    },
+    {
+      "code": "63301",
+      "name": "Coolock",
+      "counts": [
+        [
+          123,
+          112
+        ],
+        [
+          1161,
+          1284
+        ],
+        [
+          59,
+          39
+        ],
+        [
+          282,
+          269
+        ]
+      ]
+    },
+    {
+      "code": "64101",
+      "name": "Crumlin",
+      "counts": [
+        [
+          102,
+          94
+        ],
+        [
+          511,
+          461
+        ],
+        [
+          10,
+          15
+        ],
+        [
+          154,
+          183
+        ]
+      ]
+    },
+    {
+      "code": "61101",
+      "name": "Donnybrook",
+      "counts": [
+        [
+          88,
+          96
+        ],
+        [
+          780,
+          746
+        ],
+        [
+          23,
+          17
+        ],
+        [
+          227,
+          225
+        ]
+      ]
+    },
+    {
+      "code": "63202",
+      "name": "Dublin Airport",
+      "counts": [
+        [
+          7,
+          8
+        ],
+        [
+          537,
+          641
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          241,
+          266
+        ]
+      ]
+    },
+    {
+      "code": "65203",
+      "name": "Dun Laoghaire",
+      "counts": [
+        [
+          82,
+          88
+        ],
+        [
+          752,
+          639
+        ],
+        [
+          16,
+          12
+        ],
+        [
+          237,
+          221
+        ]
+      ]
+    },
+    {
+      "code": "65102",
+      "name": "Dundrum",
+      "counts": [
+        [
+          151,
+          148
+        ],
+        [
+          1114,
+          1349
+        ],
+        [
+          32,
+          38
+        ],
+        [
+          231,
+          229
+        ]
+      ]
+    },
+    {
+      "code": "66103",
+      "name": "Finglas",
+      "counts": [
+        [
+          91,
+          98
+        ],
+        [
+          812,
+          937
+        ],
+        [
+          56,
+          44
+        ],
+        [
+          235,
+          253
+        ]
+      ]
+    },
+    {
+      "code": "62202",
+      "name": "Fitzgibbon Street",
+      "counts": [
+        [
+          106,
+          89
+        ],
+        [
+          540,
+          520
+        ],
+        [
+          37,
+          45
+        ],
+        [
+          302,
+          318
+        ]
+      ]
+    },
+    {
+      "code": "63102",
+      "name": "Garristown",
+      "counts": [
+        [
+          8,
+          8
+        ],
+        [
+          22,
+          17
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          9,
+          4
+        ]
+      ]
+    },
+    {
+      "code": "63402",
+      "name": "Howth",
+      "counts": [
+        [
+          54,
+          31
+        ],
+        [
+          249,
+          233
+        ],
+        [
+          12,
+          7
+        ],
+        [
+          64,
+          50
+        ]
+      ]
+    },
+    {
+      "code": "61102",
+      "name": "Irishtown",
+      "counts": [
+        [
+          83,
+          103
+        ],
+        [
+          690,
+          527
+        ],
+        [
+          17,
+          12
+        ],
+        [
+          237,
+          188
+        ]
+      ]
+    },
+    {
+      "code": "61301",
+      "name": "Kevin Street",
+      "counts": [
+        [
+          212,
+          153
+        ],
+        [
+          1453,
+          1201
+        ],
+        [
+          94,
+          99
+        ],
+        [
+          631,
+          690
+        ]
+      ]
+    },
+    {
+      "code": "61302",
+      "name": "Kilmainham",
+      "counts": [
+        [
+          108,
+          86
+        ],
+        [
+          715,
+          642
+        ],
+        [
+          44,
+          33
+        ],
+        [
+          311,
+          436
+        ]
+      ]
+    },
+    {
+      "code": "66301",
+      "name": "Lucan",
+      "counts": [
+        [
+          77,
+          99
+        ],
+        [
+          628,
+          824
+        ],
+        [
+          24,
+          33
+        ],
+        [
+          146,
+          130
+        ]
+      ]
+    },
+    {
+      "code": "63103",
+      "name": "Lusk",
+      "counts": [
+        [
+          18,
+          26
+        ],
+        [
+          510,
+          551
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          65,
+          51
+        ]
+      ]
+    },
+    {
+      "code": "63302",
+      "name": "Malahide",
+      "counts": [
+        [
+          43,
+          58
+        ],
+        [
+          248,
+          264
+        ],
+        [
+          14,
+          9
+        ],
+        [
+          64,
+          83
+        ]
+      ]
+    },
+    {
+      "code": "62203",
+      "name": "Mountjoy",
+      "counts": [
+        [
+          114,
+          120
+        ],
+        [
+          699,
+          734
+        ],
+        [
+          35,
+          39
+        ],
+        [
+          318,
+          326
+        ]
+      ]
+    },
+    {
+      "code": "61202",
+      "name": "Pearse Street",
+      "counts": [
+        [
+          362,
+          330
+        ],
+        [
+          5577,
+          4648
+        ],
+        [
+          205,
+          154
+        ],
+        [
+          1617,
+          1974
+        ]
+      ]
+    },
+    {
+      "code": "63403",
+      "name": "Raheny",
+      "counts": [
+        [
+          50,
+          37
+        ],
+        [
+          286,
+          285
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          60,
+          85
+        ]
+      ]
+    },
+    {
+      "code": "66203",
+      "name": "Rathcoole",
+      "counts": [
+        [
+          47,
+          51
+        ],
+        [
+          760,
+          761
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          49,
+          87
+        ]
+      ]
+    },
+    {
+      "code": "64201",
+      "name": "Rathfarnham",
+      "counts": [
+        [
+          81,
+          104
+        ],
+        [
+          619,
+          694
+        ],
+        [
+          19,
+          22
+        ],
+        [
+          169,
+          161
+        ]
+      ]
+    },
+    {
+      "code": "64301",
+      "name": "Rathmines",
+      "counts": [
+        [
+          98,
+          89
+        ],
+        [
+          783,
+          736
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          206,
+          265
+        ]
+      ]
+    },
+    {
+      "code": "66302",
+      "name": "Ronanstown",
+      "counts": [
+        [
+          75,
+          68
+        ],
+        [
+          1007,
+          1082
+        ],
+        [
+          27,
+          16
+        ],
+        [
+          189,
+          253
+        ]
+      ]
+    },
+    {
+      "code": "63203",
+      "name": "Santry",
+      "counts": [
+        [
+          125,
+          105
+        ],
+        [
+          1255,
+          1100
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          172,
+          217
+        ]
+      ]
+    },
+    {
+      "code": "65205",
+      "name": "Shankill",
+      "counts": [
+        [
+          49,
+          76
+        ],
+        [
+          284,
+          223
+        ],
+        [
+          19,
+          11
+        ],
+        [
+          66,
+          60
+        ]
+      ]
+    },
+    {
+      "code": "63105",
+      "name": "Skerries",
+      "counts": [
+        [
+          10,
+          12
+        ],
+        [
+          66,
+          70
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          29,
+          26
+        ]
+      ]
+    },
+    {
+      "code": "62301",
+      "name": "Store Street",
+      "counts": [
+        [
+          208,
+          220
+        ],
+        [
+          5266,
+          5287
+        ],
+        [
+          174,
+          136
+        ],
+        [
+          2281,
+          2310
+        ]
+      ]
+    },
+    {
+      "code": "64102",
+      "name": "Sundrive Road",
+      "counts": [
+        [
+          68,
+          75
+        ],
+        [
+          607,
+          491
+        ],
+        [
+          16,
+          20
+        ],
+        [
+          236,
+          238
+        ]
+      ]
+    },
+    {
+      "code": "63303",
+      "name": "Swords",
+      "counts": [
+        [
+          52,
+          77
+        ],
+        [
+          893,
+          1029
+        ],
+        [
+          27,
+          16
+        ],
+        [
+          252,
+          237
+        ]
+      ]
+    },
+    {
+      "code": "64202",
+      "name": "Tallaght",
+      "counts": [
+        [
+          164,
+          155
+        ],
+        [
+          2036,
+          1903
+        ],
+        [
+          66,
+          55
+        ],
+        [
+          464,
+          585
+        ]
+      ]
+    },
+    {
+      "code": "64302",
+      "name": "Terenure",
+      "counts": [
+        [
+          69,
+          57
+        ],
+        [
+          416,
+          402
+        ],
+        [
+          18,
+          5
+        ],
+        [
+          100,
+          93
+        ]
+      ]
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { AreaFacts } from './AreaFacts'
+import { MapLayerControls } from './MapLayerControls'
 import { DistrictMetricPills } from './DistrictMetricPills'
 import { UserPointIcon } from './UserPointIcon'
 import { formatCoordinates, parseCoordinateInput } from '../lib/coordinateSearch'
 import {
+  getOverallGrade,
   ratingMetricDescriptions,
   ratingMetricLabels,
   ratingMetricOrder,
@@ -13,6 +16,7 @@ import { createCoordinateGoogleMapsUrl } from '../lib/googleMaps'
 import { getUserPointIconDefinition } from '../lib/userPoints'
 import type {
   DistrictWithSubareas,
+  DaftShortlistItem,
   MapLabelMode,
   TransportLayerKey,
   TransportLayerVisibility,
@@ -20,6 +24,7 @@ import type {
 } from '../types/districts'
 
 type MapControlsProps = {
+  focusNonce?: number
   districtCount: number
   isSidebarOpen: boolean
   labelMode: MapLabelMode
@@ -32,13 +37,16 @@ type MapControlsProps = {
   onOpacityChange: (opacity: number) => void
   onResetView: () => void
   onSavedPointDelete: (pointId: string) => void
+  onShowGreenPlacesChange: (enabled: boolean) => void
   onShowDistrictLabelsChange: (enabled: boolean) => void
   onTransportToggle: (layerKey: TransportLayerKey) => void
   onToggleSidebar: () => void
   selectedDistrict: DistrictWithSubareas | null
   selectedDistrictDaftRentLink: DistrictDaftRentLink | null
   selectedDistrictGoogleMapsUrl: string | null
+  selectedDaftItem: DaftShortlistItem | null
   selectedSavedPoint: UserSavedPoint | null
+  showGreenPlaces: boolean
   showDistrictLabels: boolean
   transportAvailable: boolean
   transportVisibility: TransportLayerVisibility
@@ -108,6 +116,7 @@ function ToolbarIcon({
 }
 
 export function MapControls({
+  focusNonce,
   districtCount,
   isSidebarOpen,
   labelMode,
@@ -117,13 +126,16 @@ export function MapControls({
   onOpacityChange,
   onResetView,
   onSavedPointDelete,
+  onShowGreenPlacesChange,
   onShowDistrictLabelsChange,
   onTransportToggle,
   onToggleSidebar,
   selectedDistrict,
   selectedDistrictDaftRentLink,
   selectedDistrictGoogleMapsUrl,
+  selectedDaftItem,
   selectedSavedPoint,
+  showGreenPlaces,
   showDistrictLabels,
   transportAvailable,
   transportVisibility,
@@ -131,6 +143,7 @@ export function MapControls({
   const [openPanel, setOpenPanel] = useState<'selection' | 'settings' | 'coordinates' | null>(
     null,
   )
+  const [expanded, setExpanded] = useState(false)
   const [isLegendOpen, setIsLegendOpen] = useState(false)
   const [coordinateQuery, setCoordinateQuery] = useState('')
   const [coordinateError, setCoordinateError] = useState<string | null>(null)
@@ -140,21 +153,28 @@ export function MapControls({
   const selectedPointGoogleMapsUrl = selectedSavedPoint
     ? createCoordinateGoogleMapsUrl(selectedSavedPoint.coordinates, 17)
     : null
+  const selectedDaftGoogleMapsUrl = selectedDaftItem
+    ? createCoordinateGoogleMapsUrl(selectedDaftItem.coordinates, 17)
+    : null
+  const selectedDistrictTier = selectedDistrict ? getOverallGrade(selectedDistrict.ratings) : null
 
   useEffect(() => {
-    if (!selectedDistrict) {
+    if (!selectedDistrict && !selectedSavedPoint && !selectedDaftItem) {
+      setOpenPanel((current) => current === 'selection' ? null : current)
       return
     }
 
+    setExpanded(false)
+    setIsLegendOpen(false)
     setOpenPanel('selection')
-  }, [selectedDistrict])
+  }, [focusNonce, selectedDaftItem, selectedDistrict, selectedSavedPoint])
 
   function handleCoordinateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const parsed = parseCoordinateInput(coordinateQuery)
     if (!parsed) {
-      setCoordinateError('Enter `lat, lng` or paste a Google Maps URL with coordinates.')
+      setCoordinateError('Enter latitude and longitude or paste a Google Maps URL with coordinates.')
       return
     }
 
@@ -189,6 +209,7 @@ export function MapControls({
               type="button"
               className="toolbar-button toolbar-button--dark"
               aria-label="Toggle selection panel"
+              aria-expanded={openPanel === 'selection'}
               data-active={openPanel === 'selection'}
               data-testid="selection-toggle"
               onClick={() =>
@@ -208,6 +229,7 @@ export function MapControls({
               type="button"
               className="toolbar-button toolbar-button--dark"
               aria-label="Toggle coordinates panel"
+              aria-expanded={openPanel === 'coordinates'}
               data-active={openPanel === 'coordinates'}
               data-testid="coordinates-toggle"
               onClick={() =>
@@ -224,6 +246,7 @@ export function MapControls({
               type="button"
               className="toolbar-button toolbar-button--dark"
               aria-label="Toggle settings panel"
+              aria-expanded={openPanel === 'settings'}
               data-active={openPanel === 'settings'}
               data-testid="settings-toggle"
               onClick={() =>
@@ -238,11 +261,67 @@ export function MapControls({
           </div>
 
           {openPanel === 'selection' ? (
-            <section className="selection-card map-popover" data-testid="selection-popover">
+            <section key={focusNonce} data-expanded={expanded} className="selection-card map-popover" data-testid="selection-popover">
               <div className="selection-card__topline">
                 <p className="map-toolbar__eyebrow">Selection</p>
+                <button className="selection-card__expand" type="button" aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}>
+                  {expanded ? 'Collapse' : 'Expand'}
+                </button>
                 <div className="selection-card__tools">
-                  {selectedPointGoogleMapsUrl && selectedSavedPoint ? (
+                  {selectedDaftItem ? (
+                    <a
+                      className="selection-card__icon-button"
+                      data-testid="selection-daft-item-link"
+                      data-tooltip="Open Daft listing"
+                      aria-label={`Open ${selectedDaftItem.title} on Daft.ie`}
+                      href={selectedDaftItem.daftUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                      title={`Open ${selectedDaftItem.title} on Daft.ie`}
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path
+                          d="M2.7 7.2 8 3l5.3 4.2v5.4a1 1 0 0 1-1 1h-2.4V9.4H6.1v4.2H3.7a1 1 0 0 1-1-1V7.2Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeLinejoin="round"
+                          strokeWidth="1.2"
+                        />
+                        <path
+                          d="M6.1 13.6V9.4h3.8v4.2"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeLinejoin="round"
+                          strokeWidth="1.2"
+                        />
+                      </svg>
+                    </a>
+                  ) : null}
+                  {selectedDaftGoogleMapsUrl && selectedDaftItem ? (
+                    <a
+                      className="selection-card__icon-button"
+                      data-testid="selection-daft-item-google-maps"
+                      data-tooltip="Open Daft point in Google Maps"
+                      aria-label={`Open ${selectedDaftItem.title} in Google Maps`}
+                      href={selectedDaftGoogleMapsUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                      title={`Open ${selectedDaftItem.title} in Google Maps`}
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path
+                          d="M8 14c-2.4-2.8-3.8-5.1-3.8-7A3.8 3.8 0 0 1 8 3.2 3.8 3.8 0 0 1 11.8 7c0 1.9-1.4 4.2-3.8 7Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeLinejoin="round"
+                          strokeWidth="1.2"
+                        />
+                        <circle cx="8" cy="7" r="1.35" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                      </svg>
+                    </a>
+                  ) : null}
+                  {selectedPointGoogleMapsUrl && selectedSavedPoint && !selectedDaftItem ? (
                     <a
                       className="selection-card__icon-button"
                       data-testid="selection-saved-point-google-maps"
@@ -265,7 +344,7 @@ export function MapControls({
                       </svg>
                     </a>
                   ) : null}
-                  {selectedDistrictDaftRentLink && selectedDistrict ? (
+                  {selectedDistrictDaftRentLink && selectedDistrict && !selectedDaftItem ? (
                     <a
                       className="selection-card__icon-button"
                       data-testid="selection-daft-rent"
@@ -294,7 +373,7 @@ export function MapControls({
                       </svg>
                     </a>
                   ) : null}
-                  {selectedDistrictGoogleMapsUrl && selectedDistrict && !selectedSavedPoint ? (
+                  {selectedDistrictGoogleMapsUrl && selectedDistrict && !selectedSavedPoint && !selectedDaftItem ? (
                     <a
                       className="selection-card__icon-button"
                       data-testid="selection-google-maps"
@@ -322,13 +401,76 @@ export function MapControls({
                     className="selection-card__icon-button"
                     data-tooltip="Show legend"
                     aria-expanded={isLegendOpen}
-                    aria-label="Show grade and area legend"
-                    onClick={() => setIsLegendOpen((current) => !current)}
+                    aria-label="Show score and area legend"
+                    onClick={() => {
+                      if (!isLegendOpen) setExpanded(true)
+                      setIsLegendOpen(!isLegendOpen)
+                    }}
                   >
                     ?
                   </button>
                 </div>
               </div>
+
+              {isLegendOpen ? (
+                <div className="selection-card__legend" data-testid="selection-legend">
+                  <div className="selection-card__legend-group">
+                    <strong>Tiers</strong>
+                    <span>A = fit score 3.7-5.0</span>
+                    <span>B = fit score 3.2-3.6</span>
+                    <span>C = fit score 2.6-3.1</span>
+                    <span>D = fit score below 2.6</span>
+                  </div>
+                  <div className="selection-card__legend-group">
+                    <strong>Zone labels</strong>
+                    <span>D codes = classic Dublin postal districts</span>
+                    <span>A/K codes = outer Dublin and suburban postcode zones</span>
+                    <span>Boundary note = lines are a practical guide, especially for A/K areas</span>
+                  </div>
+                  <div className="selection-card__legend-group">
+                    <strong>Metrics</strong>
+                    {ratingMetricOrder.map((metricKey) => (
+                      <span key={metricKey}>
+                        {ratingMetricLabels[metricKey]} = {ratingMetricDescriptions[metricKey]}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="selection-card__legend-group">
+                    <strong>Lifestyle tags</strong>
+                    {(
+                      Object.keys(lifestyleTagLabels) as Array<keyof typeof lifestyleTagLabels>
+                    ).map((tag) => (
+                      <span key={tag}>
+                        {lifestyleTagLabels[tag]} = {lifestyleTagDescriptions[tag]}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {selectedDaftItem ? (
+                <div className="selection-card__saved-point" data-testid="selected-daft-item">
+                  <span className="selection-card__saved-point-icon selection-card__saved-point-icon--daft">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M2.7 7.2 8 3l5.3 4.2v5.1a1 1 0 0 1-1 1H9.7V9.7H6.3v3.6H3.7a1 1 0 0 1-1-1V7.2Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinejoin="round"
+                        strokeWidth="1.25"
+                      />
+                    </svg>
+                  </span>
+
+                  <div className="selection-card__saved-point-copy">
+                    <span className="selection-card__saved-point-label">Daft shortlist</span>
+                    <strong>{selectedDaftItem.title}</strong>
+                    <small>
+                      {selectedDaftItem.address || formatCoordinates(selectedDaftItem.coordinates, 5)}
+                    </small>
+                  </div>
+                </div>
+              ) : null}
 
               {selectedSavedPoint && selectedSavedPointIcon ? (
                 <div className="selection-card__saved-point" data-testid="selected-saved-point">
@@ -376,9 +518,9 @@ export function MapControls({
                       <span className="selection-card__code">{selectedDistrict.shortName}</span>
                       <span
                         className="grade-pill"
-                        data-grade={selectedDistrict.ratings.overall.toLowerCase()}
+                        data-grade={selectedDistrictTier?.toLowerCase()}
                       >
-                        Grade {selectedDistrict.ratings.overall}
+                        Tier {selectedDistrictTier}
                       </span>
                       {selectedDistrict.lifestyleTags.map((tag) => (
                         <span
@@ -410,6 +552,7 @@ export function MapControls({
                   ) : null}
 
                   <DistrictMetricPills compact ratings={selectedDistrict.ratings} />
+                  <AreaFacts key={selectedDistrict.id} id={selectedDistrict.id} />
                 </>
               ) : (
                 <>
@@ -420,41 +563,7 @@ export function MapControls({
                 </>
               )}
 
-              {isLegendOpen ? (
-                <div className="selection-card__legend" data-testid="selection-legend">
-                  <div className="selection-card__legend-group">
-                    <strong>Grades</strong>
-                    <span>A = easiest to recommend overall</span>
-                    <span>B = solid option with some trade-offs</span>
-                    <span>C = mixed, so the exact pocket matters</span>
-                    <span>D = more caution needed before choosing</span>
-                  </div>
-                  <div className="selection-card__legend-group">
-                    <strong>Zone labels</strong>
-                    <span>D codes = classic Dublin postal districts</span>
-                    <span>A/K codes = outer Dublin and suburban postcode zones</span>
-                    <span>Boundary note = lines are a practical guide, especially for A/K areas</span>
-                  </div>
-                  <div className="selection-card__legend-group">
-                    <strong>Metrics</strong>
-                    {ratingMetricOrder.map((metricKey) => (
-                      <span key={metricKey}>
-                        {ratingMetricLabels[metricKey]} = {ratingMetricDescriptions[metricKey]}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="selection-card__legend-group">
-                    <strong>Lifestyle tags</strong>
-                    {(
-                      Object.keys(lifestyleTagLabels) as Array<keyof typeof lifestyleTagLabels>
-                    ).map((tag) => (
-                      <span key={tag}>
-                        {lifestyleTagLabels[tag]} = {lifestyleTagDescriptions[tag]}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+
             </section>
           ) : null}
 
@@ -482,7 +591,7 @@ export function MapControls({
 
               <form className="map-coordinate-search__form" onSubmit={handleCoordinateSubmit}>
                 <label className="map-coordinate-search__field" htmlFor="coordinate-search-input">
-                  <span>Paste `lat, lng` or a Google Maps URL</span>
+                  <span>Paste coordinates or a Google Maps URL</span>
                   <input
                     id="coordinate-search-input"
                     data-testid="coordinate-search-input"
@@ -526,15 +635,17 @@ export function MapControls({
             <section className="map-settings map-popover" data-testid="map-settings">
               <div className="map-settings__header">
                 <div>
-                  <p className="map-toolbar__eyebrow">Map settings</p>
-                  <h2>Display</h2>
-                  <p>{districtCount} postal areas visible under current filters.</p>
+                  <h2>Map settings</h2>
+                  <p>{districtCount} areas match filters</p>
                 </div>
 
                 <button
                   type="button"
                   className="toolbar-button toolbar-button--soft"
-                  onClick={onResetView}
+                  onClick={() => {
+                    onResetView()
+                    setOpenPanel(null)
+                  }}
                 >
                   Reset view
                 </button>
@@ -554,169 +665,17 @@ export function MapControls({
                   />
                 </label>
 
-                <label className="map-settings__switch">
-                  <span>
-                    <strong>Map labels</strong>
-                    <small>Show district badges directly inside each visible area.</small>
-                  </span>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={showDistrictLabels}
-                    className="switch-button"
-                    data-testid="district-labels-toggle"
-                    data-active={showDistrictLabels}
-                    onClick={() => onShowDistrictLabelsChange(!showDistrictLabels)}
-                  >
-                    <span className="switch-button__track" />
-                    <span className="switch-button__label">
-                      {showDistrictLabels ? 'On' : 'Off'}
-                    </span>
-                  </button>
-                </label>
-
-                {showDistrictLabels ? (
-                  <div className="map-settings__group">
-                    <div className="map-settings__group-copy">
-                      <strong>Label detail</strong>
-                      <small>
-                        Compact keeps only the area code. Extended adds score
-                        and icon metrics, with a tighter mini-layout used
-                        automatically in smaller central districts.
-                      </small>
-                    </div>
-
-                    <div
-                      className="segmented-control"
-                      role="radiogroup"
-                      aria-label="Map label detail"
-                    >
-                      <button
-                        type="button"
-                        className="segmented-control__option"
-                        data-active={labelMode === 'compact'}
-                        data-testid="district-label-mode-compact"
-                        onClick={() => onLabelModeChange('compact')}
-                      >
-                        <span className="segmented-control__title">Code only</span>
-                        <span className="segmented-control__hint">Lowest noise</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="segmented-control__option"
-                        data-active={labelMode === 'extended'}
-                        data-testid="district-label-mode-extended"
-                        onClick={() => onLabelModeChange('extended')}
-                      >
-                        <span className="segmented-control__title">Extended</span>
-                        <span className="segmented-control__hint">Grade + stats</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                {transportAvailable ? (
-                  <div className="map-settings__group">
-                    <div className="map-settings__group-copy">
-                      <strong>Transport overlays</strong>
-                      <small>
-                        Rail, Luas and main buses come from official TFI GTFS. MetroLink is shown as a separate planned alignment.
-                      </small>
-                    </div>
-
-                    <div className="map-settings__stack">
-                      <label className="map-settings__switch">
-                        <span>
-                          <strong>Rail</strong>
-                          <small>DART and key commuter rail branches around Dublin.</small>
-                        </span>
-
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={transportVisibility.rail}
-                          className="switch-button"
-                          data-testid="transport-toggle-rail"
-                          data-active={transportVisibility.rail}
-                          onClick={() => onTransportToggle('rail')}
-                        >
-                          <span className="switch-button__track" />
-                          <span className="switch-button__label">
-                            {transportVisibility.rail ? 'On' : 'Off'}
-                          </span>
-                        </button>
-                      </label>
-
-                      <label className="map-settings__switch">
-                        <span>
-                          <strong>Luas</strong>
-                          <small>Red and Green tram lines.</small>
-                        </span>
-
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={transportVisibility.luas}
-                          className="switch-button"
-                          data-testid="transport-toggle-luas"
-                          data-active={transportVisibility.luas}
-                          onClick={() => onTransportToggle('luas')}
-                        >
-                          <span className="switch-button__track" />
-                          <span className="switch-button__label">
-                            {transportVisibility.luas ? 'On' : 'Off'}
-                          </span>
-                        </button>
-                      </label>
-
-                      <label className="map-settings__switch">
-                        <span>
-                          <strong>Main buses</strong>
-                          <small>Core Dublin Bus and Go-Ahead routes, not every service.</small>
-                        </span>
-
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={transportVisibility.bus}
-                          className="switch-button"
-                          data-testid="transport-toggle-bus"
-                          data-active={transportVisibility.bus}
-                          onClick={() => onTransportToggle('bus')}
-                        >
-                          <span className="switch-button__track" />
-                          <span className="switch-button__label">
-                            {transportVisibility.bus ? 'On' : 'Off'}
-                          </span>
-                        </button>
-                      </label>
-
-                      <label className="map-settings__switch">
-                        <span>
-                          <strong>MetroLink</strong>
-                          <small>Planned Swords to city-centre alignment from the official Railway Order map.</small>
-                        </span>
-
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={transportVisibility.metro}
-                          className="switch-button"
-                          data-testid="transport-toggle-metro"
-                          data-active={transportVisibility.metro}
-                          onClick={() => onTransportToggle('metro')}
-                        >
-                          <span className="switch-button__track" />
-                          <span className="switch-button__label">
-                            {transportVisibility.metro ? 'On' : 'Off'}
-                          </span>
-                        </button>
-                      </label>
-                    </div>
-                  </div>
-                ) : null}
+                <MapLayerControls
+                  labelMode={labelMode}
+                  onLabelModeChange={onLabelModeChange}
+                  showDistrictLabels={showDistrictLabels}
+                  onShowDistrictLabelsChange={onShowDistrictLabelsChange}
+                  showGreenPlaces={showGreenPlaces}
+                  onShowGreenPlacesChange={onShowGreenPlacesChange}
+                  transportAvailable={transportAvailable}
+                  transportVisibility={transportVisibility}
+                  onTransportToggle={onTransportToggle}
+                />
               </div>
             </section>
           ) : null}

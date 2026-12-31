@@ -2,9 +2,18 @@ import type {
   DistrictGrade,
   DistrictMetricKey,
   DistrictRatings,
+  DistrictScoreRange,
   DistrictSortMode,
   DistrictWithSubareas,
 } from '../types/districts'
+
+export const SCORE_RANGE_MIN = 0
+export const SCORE_RANGE_MAX = 5
+export const SCORE_RANGE_STEP = 0.1
+export const DEFAULT_SCORE_RANGE: DistrictScoreRange = {
+  min: SCORE_RANGE_MIN,
+  max: SCORE_RANGE_MAX,
+}
 
 export const ratingMetricOrder: DistrictMetricKey[] = [
   'safety',
@@ -25,7 +34,7 @@ export const ratingMetricLabels: Record<DistrictMetricKey, string> = {
 }
 
 export const ratingMetricDescriptions: Record<DistrictMetricKey, string> = {
-  safety: 'Personal safety and general day-to-day calm.',
+  safety: 'Subjective impression of day-to-day calm, independent of recorded crime counts.',
   transit: 'Public transport reach and commute convenience.',
   parks:
     'Usable public parks, beaches, seafront walks and outdoor green access from public OSM-tagged spaces, excluding private club land where tagged.',
@@ -35,10 +44,10 @@ export const ratingMetricDescriptions: Record<DistrictMetricKey, string> = {
 }
 
 export const gradeDescriptions: Record<DistrictGrade, string> = {
-  A: 'Strong fit',
-  B: 'Good fit',
-  C: 'Mixed',
-  D: 'Needs care',
+  A: 'Strong shortlist',
+  B: 'Good option',
+  C: 'Mixed / address-specific',
+  D: 'Needs caution',
 }
 
 const gradeRank: Record<DistrictGrade, number> = {
@@ -52,8 +61,34 @@ export function clampRating(score: number): number {
   return Math.max(0, Math.min(5, Math.round(score)))
 }
 
+export function clampScore(score: number): number {
+  return Math.max(SCORE_RANGE_MIN, Math.min(SCORE_RANGE_MAX, Math.round(score * 10) / 10))
+}
+
+export function normalizeScoreRange(range: DistrictScoreRange): DistrictScoreRange {
+  const min = clampScore(range.min)
+  const max = clampScore(range.max)
+
+  if (min > max) {
+    return {
+      min: max,
+      max: min,
+    }
+  }
+
+  return {
+    min,
+    max,
+  }
+}
+
+export function isDefaultScoreRange(range: DistrictScoreRange): boolean {
+  const normalized = normalizeScoreRange(range)
+  return normalized.min === DEFAULT_SCORE_RANGE.min && normalized.max === DEFAULT_SCORE_RANGE.max
+}
+
 export function getOverallGradeTone(ratings: DistrictRatings): string {
-  return ratings.overall.toLowerCase()
+  return getOverallGrade(ratings).toLowerCase()
 }
 
 export function getOverallScore(ratings: DistrictRatings): number {
@@ -61,19 +96,33 @@ export function getOverallScore(ratings: DistrictRatings): number {
   return Math.round((total / ratingMetricOrder.length) * 10) / 10
 }
 
+export function getOverallGradeFromScore(score: number): DistrictGrade {
+  if (score >= 3.7) {
+    return 'A'
+  }
+
+  if (score >= 3.2) {
+    return 'B'
+  }
+
+  if (score >= 2.6) {
+    return 'C'
+  }
+
+  return 'D'
+}
+
+export function getOverallGrade(ratings: DistrictRatings): DistrictGrade {
+  return getOverallGradeFromScore(getOverallScore(ratings))
+}
+
 export function getGradeDescription(grade: DistrictGrade): string {
   return gradeDescriptions[grade]
 }
 
-export function matchesSelectedGrades(
-  grade: DistrictGrade,
-  selectedGrades: DistrictGrade[],
-): boolean {
-  if (selectedGrades.length === 0) {
-    return false
-  }
-
-  return selectedGrades.includes(grade)
+export function matchesScoreRange(score: number, range: DistrictScoreRange): boolean {
+  const normalized = normalizeScoreRange(range)
+  return score >= normalized.min && score <= normalized.max
 }
 
 export function sortDistricts(
@@ -88,12 +137,18 @@ export function sortDistricts(
     }
 
     if (sortMode === 'overall') {
-      const gradeDiff = gradeRank[right.ratings.overall] - gradeRank[left.ratings.overall]
+      const gradeDiff =
+        gradeRank[getOverallGrade(right.ratings)] - gradeRank[getOverallGrade(left.ratings)]
       if (gradeDiff !== 0) {
         return gradeDiff
       }
 
-      return getOverallScore(right.ratings) - getOverallScore(left.ratings)
+      const scoreDiff = getOverallScore(right.ratings) - getOverallScore(left.ratings)
+      if (scoreDiff !== 0) {
+        return scoreDiff
+      }
+
+      return left.sortOrder - right.sortOrder
     }
 
     const metricKey = sortMode
