@@ -769,3 +769,52 @@ test('compact selection expands for reading on mobile', async ({ page }) => {
   await card.getByRole('button', { name: 'Collapse', exact: true }).click()
   await expect(card).toHaveAttribute('data-expanded', 'false')
 })
+
+for (const width of [1366, 320]) {
+  test(`Selection keeps Daft, Maps and help in place at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 768 })
+    await page.addInitScript(() => {
+      localStorage.setItem('dublin-map:user-saved-points', JSON.stringify([
+        { id: 'inside', name: 'Sample park', icon: 'home', coordinates: [53.2526, -6.1404] },
+        { id: 'outside', name: 'Outside area', icon: 'home', coordinates: [53.13, -6.15] },
+      ]))
+      localStorage.setItem('dublin-map:daft-shortlist', JSON.stringify([{
+        id: 'listing', title: 'Sample flat', address: 'Dublin 6', coordinates: [53.313808, -6.250009],
+        daftUrl: 'https://www.daft.ie/for-rent/apartment-rathmines-dublin-6/123',
+        googleMapsUrl: 'https://www.google.com/maps?q=53.313808,-6.250009',
+      }]))
+    })
+    await page.goto('/')
+    await expect(page.getByTestId('district-label-dublin-6')).toBeVisible()
+    const tools = page.locator('.selection-card__tools')
+    const links = tools.getByRole('link')
+    const help = tools.getByRole('button', { name: 'Show score and area legend' })
+    const positions = () => tools.locator('a, button').evaluateAll(nodes =>
+      nodes.map(node => Math.round(node.getBoundingClientRect().x)),
+    )
+
+    await page.getByTestId('district-button-dublin-9').click()
+    await expect(links.first()).toHaveAttribute('href', /property-for-rent\/dublin-9-dublin$/)
+    await expect(links.last()).toHaveAttribute('href', /google\.com\/maps/)
+    await expect(help).toBeVisible()
+    const baseline = await positions()
+    expect(baseline).toHaveLength(3)
+    expect(baseline[0]).toBeLessThan(baseline[1])
+    expect(baseline[1]).toBeLessThan(baseline[2])
+
+    await page.getByTestId('saved-point-button-inside').click()
+    await expect(links.first()).toHaveAttribute('href', /property-for-rent\/dublin-18-dublin$/)
+    await expect(links.last()).toHaveAttribute('href', /center=53\.2526,-6\.1404&zoom=17/)
+    expect(await positions()).toEqual(baseline)
+
+    await page.getByTestId('daft-item-button-listing').click()
+    await expect(links.first()).toHaveAttribute('href', 'https://www.daft.ie/for-rent/apartment-rathmines-dublin-6/123')
+    await expect(links.last()).toHaveAttribute('href', /center=53\.313808,-6\.250009&zoom=17/)
+    expect(await positions()).toEqual(baseline)
+
+    await page.getByTestId('saved-point-button-outside').click()
+    await expect(links).toHaveCount(1)
+    await expect(links).toHaveAttribute('href', /center=53\.13,-6\.15&zoom=17/)
+    expect(await positions()).toEqual(baseline.slice(1))
+  })
+}

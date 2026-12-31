@@ -55,7 +55,7 @@ type MapControlsProps = {
 function ToolbarIcon({
   kind,
 }: {
-  kind: 'menu' | 'selection' | 'coordinates' | 'settings'
+  kind: 'menu' | 'selection' | 'coordinates' | 'settings' | 'daft'
 }) {
   if (kind === 'menu') {
     return (
@@ -66,6 +66,20 @@ function ToolbarIcon({
           stroke="currentColor"
           strokeLinecap="round"
           strokeWidth="1.4"
+        />
+      </svg>
+    )
+  }
+
+  if (kind === 'daft') {
+    return (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2.7 7.2 8 3l5.3 4.2v5.4a1 1 0 0 1-1 1H9.9V9.4H6.1v4.2H3.7a1 1 0 0 1-1-1V7.2Z"
+          fill="none"
+          stroke="currentColor"
+          strokeLinejoin="round"
+          strokeWidth="1.2"
         />
       </svg>
     )
@@ -150,12 +164,21 @@ export function MapControls({
   const selectedSavedPointIcon = selectedSavedPoint
     ? getUserPointIconDefinition(selectedSavedPoint.icon)
     : null
-  const selectedPointGoogleMapsUrl = selectedSavedPoint
-    ? createCoordinateGoogleMapsUrl(selectedSavedPoint.coordinates, 17)
-    : null
-  const selectedDaftGoogleMapsUrl = selectedDaftItem
-    ? createCoordinateGoogleMapsUrl(selectedDaftItem.coordinates, 17)
-    : null
+  const rent = selectedDistrict && selectedDistrictDaftRentLink
+  const daftUrl = selectedDaftItem?.daftUrl ?? rent?.url
+  const daftLabel = selectedDaftItem
+    ? `Open ${selectedDaftItem.title} on Daft.ie`
+    : `Open rent listings for ${rent?.targetName} on Daft.ie`
+
+  const point = selectedDaftItem ?? selectedSavedPoint
+  const mapsUrl = point ? createCoordinateGoogleMapsUrl(point.coordinates, 17) : selectedDistrictGoogleMapsUrl
+  const mapsLabel = point
+    ? `Open ${'title' in point ? point.title : point.name} in Google Maps`
+    : 'Open selected area in Google Maps'
+  const mapsTestId = selectedDaftItem ? 'selection-daft-item-google-maps'
+    : selectedSavedPoint ? 'selection-saved-point-google-maps' : 'selection-google-maps'
+  const mapsTooltip = selectedDaftItem ? 'Open Daft point in Google Maps'
+    : selectedSavedPoint ? 'Open saved point in Google Maps' : 'Open in Google Maps'
   const selectedDistrictTier = selectedDistrict ? getOverallGrade(selectedDistrict.ratings) : null
 
   useEffect(() => {
@@ -269,133 +292,34 @@ export function MapControls({
                   {expanded ? 'Collapse' : 'Expand'}
                 </button>
                 <div className="selection-card__tools">
-                  {selectedDaftItem ? (
+                  {daftUrl && (
                     <a
                       className="selection-card__icon-button"
-                      data-testid="selection-daft-item-link"
-                      data-tooltip="Open Daft listing"
-                      aria-label={`Open ${selectedDaftItem.title} on Daft.ie`}
-                      href={selectedDaftItem.daftUrl}
+                      data-testid={selectedDaftItem ? 'selection-daft-item-link' : 'selection-daft-rent'}
+                      data-tooltip={selectedDaftItem ? 'Open Daft listing' : 'Open rent on Daft.ie'}
+                      aria-label={daftLabel}
+                      title={daftLabel}
+                      href={daftUrl}
                       rel="noreferrer"
                       target="_blank"
-                      title={`Open ${selectedDaftItem.title} on Daft.ie`}
                     >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M2.7 7.2 8 3l5.3 4.2v5.4a1 1 0 0 1-1 1h-2.4V9.4H6.1v4.2H3.7a1 1 0 0 1-1-1V7.2Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                        <path
-                          d="M6.1 13.6V9.4h3.8v4.2"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
+                      <ToolbarIcon kind="daft" />
                     </a>
-                  ) : null}
-                  {selectedDaftGoogleMapsUrl && selectedDaftItem ? (
+                  )}
+                  {mapsUrl && (
                     <a
                       className="selection-card__icon-button"
-                      data-testid="selection-daft-item-google-maps"
-                      data-tooltip="Open Daft point in Google Maps"
-                      aria-label={`Open ${selectedDaftItem.title} in Google Maps`}
-                      href={selectedDaftGoogleMapsUrl}
+                      data-testid={mapsTestId}
+                      data-tooltip={mapsTooltip}
+                      aria-label={mapsLabel}
+                      title={mapsLabel}
+                      href={mapsUrl}
                       rel="noreferrer"
                       target="_blank"
-                      title={`Open ${selectedDaftItem.title} in Google Maps`}
                     >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M8 14c-2.4-2.8-3.8-5.1-3.8-7A3.8 3.8 0 0 1 8 3.2 3.8 3.8 0 0 1 11.8 7c0 1.9-1.4 4.2-3.8 7Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                        <circle cx="8" cy="7" r="1.35" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                      </svg>
+                      <ToolbarIcon kind="selection" />
                     </a>
-                  ) : null}
-                  {selectedPointGoogleMapsUrl && selectedSavedPoint && !selectedDaftItem ? (
-                    <a
-                      className="selection-card__icon-button"
-                      data-testid="selection-saved-point-google-maps"
-                      data-tooltip="Open saved point in Google Maps"
-                      aria-label={`Open ${selectedSavedPoint.name} in Google Maps`}
-                      href={selectedPointGoogleMapsUrl}
-                      rel="noreferrer"
-                      target="_blank"
-                      title={`Open ${selectedSavedPoint.name} in Google Maps`}
-                    >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M8 14c-2.4-2.8-3.8-5.1-3.8-7A3.8 3.8 0 0 1 8 3.2 3.8 3.8 0 0 1 11.8 7c0 1.9-1.4 4.2-3.8 7Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                        <circle cx="8" cy="7" r="1.35" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                      </svg>
-                    </a>
-                  ) : null}
-                  {selectedDistrictDaftRentLink && selectedDistrict && !selectedDaftItem ? (
-                    <a
-                      className="selection-card__icon-button"
-                      data-testid="selection-daft-rent"
-                      data-tooltip="Open rent on Daft.ie"
-                      aria-label={`Open rent listings for ${selectedDistrictDaftRentLink.targetName} on Daft.ie`}
-                      href={selectedDistrictDaftRentLink.url}
-                      rel="noreferrer"
-                      target="_blank"
-                      title={`Open rent listings for ${selectedDistrictDaftRentLink.targetName} on Daft.ie`}
-                    >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M2.7 7.2 8 3l5.3 4.2v5.4a1 1 0 0 1-1 1h-2.4V9.4H6.1v4.2H3.7a1 1 0 0 1-1-1V7.2Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                        <path
-                          d="M6.1 13.6V9.4h3.8v4.2"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-                    </a>
-                  ) : null}
-                  {selectedDistrictGoogleMapsUrl && selectedDistrict && !selectedSavedPoint && !selectedDaftItem ? (
-                    <a
-                      className="selection-card__icon-button"
-                      data-testid="selection-google-maps"
-                      data-tooltip="Open in Google Maps"
-                      aria-label="Open selected area in Google Maps"
-                      href={selectedDistrictGoogleMapsUrl}
-                      rel="noreferrer"
-                      target="_blank"
-                      title="Open in Google Maps"
-                    >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <path
-                          d="M8 14c-2.4-2.8-3.8-5.1-3.8-7A3.8 3.8 0 0 1 8 3.2 3.8 3.8 0 0 1 11.8 7c0 1.9-1.4 4.2-3.8 7Z"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeLinejoin="round"
-                          strokeWidth="1.2"
-                        />
-                        <circle cx="8" cy="7" r="1.35" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                      </svg>
-                    </a>
-                  ) : null}
+                  )}
                   <button
                     type="button"
                     className="selection-card__icon-button"
@@ -451,15 +375,7 @@ export function MapControls({
               {selectedDaftItem ? (
                 <div className="selection-card__saved-point" data-testid="selected-daft-item">
                   <span className="selection-card__saved-point-icon selection-card__saved-point-icon--daft">
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path
-                        d="M2.7 7.2 8 3l5.3 4.2v5.1a1 1 0 0 1-1 1H9.7V9.7H6.3v3.6H3.7a1 1 0 0 1-1-1V7.2Z"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeLinejoin="round"
-                        strokeWidth="1.25"
-                      />
-                    </svg>
+                    <ToolbarIcon kind="daft" />
                   </span>
 
                   <div className="selection-card__saved-point-copy">
