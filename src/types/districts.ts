@@ -163,6 +163,7 @@ export type FocusRequest =
   | {
       kind: 'district'
       districtId: string
+      anchor?: [number, number]
       nonce: number
     }
   | {

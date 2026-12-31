@@ -69,7 +69,14 @@ export function getPolygonBounds(polygon: number[][][]): [[number, number], [num
   ]
 }
 
-export function getFeatureFocusBounds(feature: PostalFeature): [[number, number], [number, number]] {
+export function getFeatureFocusBounds(
+  feature: PostalFeature,
+  anchor?: [number, number],
+): [[number, number], [number, number]] {
+  if (anchor && feature.geometry.type === 'MultiPolygon') {
+    const part = feature.geometry.coordinates.find((polygon) => pointInPolygon(anchor, polygon))
+    if (part) return getPolygonBounds(part)
+  }
   return getPolygonBounds(getBestPolygon(feature.geometry))
 }
 

@@ -65,7 +65,7 @@ type DublinMapProps = {
   transportData: TransportFeatureCollection | null
   transportVisibility: TransportLayerVisibility
   visibleDistrictIds: string[]
-  onDistrictSelect: (districtId: string) => void
+  onDistrictSelect: (districtId: string, anchor?: [number, number]) => void
 }
 
 type MapLabelVariant = 'compact' | 'micro' | 'extended'
@@ -570,7 +570,7 @@ export function DublinMap({
         districtData?.features.find((item) => item.properties.id === focusRequest.districtId)
 
       if (feature) {
-        map.flyToBounds(getFeatureFocusBounds(feature), {
+        map.flyToBounds(getFeatureFocusBounds(feature, focusRequest.anchor), {
           animate: true,
           duration: 0.8,
           maxZoom: 14,
@@ -624,8 +624,8 @@ export function DublinMap({
         )
         bringSelectedLayerToFront()
       },
-      click: () => {
-        onDistrictSelect(districtId)
+      click: ({ latlng }: L.LeafletMouseEvent) => {
+        onDistrictSelect(districtId, [latlng.lat, latlng.lng])
       },
     })
   }

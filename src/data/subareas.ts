@@ -76,7 +76,7 @@ export const districtSubareas: DistrictSubarea[] = [
   neighborhood('georgian-core', 'Georgian core', 'dublin-2'),
   street('pearse-street', 'Pearse Street', 'dublin-2', [53.3444, -6.2458]),
 
-  neighborhood('dollymount', 'Dollymount', 'dublin-3', [53.3665, -6.1664]),
+  neighborhood('dollymount', 'Dollymount', 'dublin-3', [53.365733, -6.179617]),
   neighborhood('clonliffe', 'Clonliffe', 'dublin-3', [53.365, -6.2533]),
   neighborhood('clontarf', 'Clontarf', 'dublin-3', [53.3638, -6.2008]),
   neighborhood('fairview', 'Fairview', 'dublin-3', [53.363, -6.2405]),
@@ -282,7 +282,7 @@ export const districtSubareas: DistrictSubarea[] = [
   neighborhood('bremore', 'Bremore', 'routing-k32'),
   point('balbriggan-harbour', 'Balbriggan Harbour', 'routing-k32'),
 
-  neighborhood('skerries', 'Skerries', 'routing-k34', [53.5818, -6.1091]),
+  neighborhood('skerries', 'Skerries', 'routing-k34', [53.580638, -6.106687]),
   neighborhood('holmpatrick', 'Holmpatrick', 'routing-k34'),
   neighborhood('milverton', 'Milverton', 'routing-k34'),
   neighborhood('loughshinny', 'Loughshinny', 'routing-k34'),

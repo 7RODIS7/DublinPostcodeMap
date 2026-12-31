@@ -26,7 +26,7 @@ The app combines:
 
 ## Reading the area cards
 
-- Boundaries come from an open postcode KML with small edits to align shared edges. Treat them as a guide. Check an address with [Eircode Finder](https://finder.eircode.ie/).
+- Boundaries use the open Autoaddress postcode KML with shared-edge corrections. Reviewed coastal sections and Lambay follow the [OpenStreetMap high-water line](https://wiki.openstreetmap.org/wiki/Tag:natural%3Dcoastline). Exposed tidal flats may be outside the colour fill. The [postal GeoJSON](public/data/dublin-postal-areas.geojson), [coastal data](scripts/postal-coast.json) and updated Dollymount and Skerries points include [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Treat them as a guide. Check an address with [Eircode Finder](https://finder.eircode.ie/).
 - [CSO HPM08](https://data.cso.ie/table/HPM08) supplies the median price for household purchases filed over 12 months through October 2026 by routing key, across dwelling and buyer types. Recent figures are provisional. Individual valuations and rents can differ substantially.
 - [CSO CJA11](https://data.cso.ie/table/CJA11) gives recorded counts for four offence groups in 2024 and 2025 by Garda station. We matched 41 stations to [Dublin City Council points](https://data.gov.ie/dataset/garda-station-dcc) to suggest stations inside each outline. The [reporting boundaries](https://www.cso.ie/en/methods/surveybackgroundnotes/recordedcrime/) differ from postal boundaries. Counts depend on population, visitors and reporting. They do not measure personal risk. The fit scores remain independent of these series.
 - [NTA / Transport for Ireland GTFS](https://data.gov.ie/dataset/nta-gtfs) supplies scheduled tracks and selected bus corridors. Stop names use rail and Luas platform locations from feeds starting 30 December 2026. A station can span two areas. The map shows typical bus paths per direction and no live service information. [MetroLink](https://www.metrolink.ie/about-the-project/route-description/) is a planned alignment.
@@ -72,6 +72,26 @@ npm run fetch:districts
 npm run fetch:transport
 npm run fetch:green
 ```
+
+Normal postal refreshes apply the checked-in coastal segments after aligning shared boundaries. Use `npm run fetch:districts -- --cached` to reuse `data/raw/eircode-routing-keys.kml`. A changed base geometry stops the refresh before it can apply obsolete vertex indices.
+
+To update the coastline, run this query in Overpass and save the JSON response in `data/raw/coast/coast.json`.
+
+```text
+[out:json][timeout:60];way["natural"="coastline"](53.145,-6.34,53.69,-5.955);out geom;
+```
+
+Use the following offline steps with Shapely 2.1+. Omit `--cached` on the first command to download a new KML. Review the anchors in `scripts/prepare-coast.py` against the generated base before rebuilding. Only the listed outer sections and the existing Lambay part of K56 are replaced.
+
+```bash
+npm run fetch:districts -- --cached --base-only
+python scripts/prepare-coast.py
+npm run fetch:districts -- --cached
+python scripts/validate-coverage.py
+npm run validate:subareas
+```
+
+Check dry land, roads and offshore points on both sides of the estuaries before committing the snapshot and GeoJSON together. No coastline queries run in the browser.
 
 To rebuild the area cards, keep the generated green-space files and transport archives from the commands above. Save [HPM08](https://ws.cso.ie/public/api.restful/PxStat.Data.Cube_API.ReadDataset/HPM08/JSON-stat/2.0/en) and [CJA11](https://ws.cso.ie/public/api.restful/PxStat.Data.Cube_API.ReadDataset/CJA11/JSON-stat/2.0/en) as HPM08.json and CJA11.json under `data/raw/area-facts/`, along with the DCC Garda station GeoJSON as stations.geojson. Run `npm run prepare:areas`. Review source dates, station matches, attribution and test expectations before publishing. The browser only needs the prepared files.
 
@@ -141,6 +161,8 @@ scripts/
   fetch-dublin-green.js
   prepare-area-facts.js
   postal-seams.js
+  postal-coast.json
+  prepare-coast.py
   validate-coverage.py
   validate-subareas.js
   validate-transport.js

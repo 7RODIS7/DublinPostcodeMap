@@ -390,13 +390,14 @@ export default function App() {
       : null
   }
 
-  function handleDistrictSelect(districtId: string) {
+  function handleDistrictSelect(districtId: string, anchor?: [number, number]) {
     setSelectedSavedPointId(null)
     setSelectedDaftItemId(null)
 
     setFocusRequest((previous): FocusRequest => ({
       kind: 'district',
       districtId,
+      anchor,
       nonce: (previous?.nonce ?? 0) + 1,
     }))
   }
@@ -718,11 +719,14 @@ export default function App() {
     selectedDistrictId && postalData
       ? postalData.features.find((feature) => feature.properties.id === selectedDistrictId) ?? null
       : null
+  const districtBounds = selectedDistrictFeature
+    ? getFeatureFocusBounds(selectedDistrictFeature, focusRequest?.kind === 'district' ? focusRequest.anchor : undefined)
+    : null
   const selectedDistrictGoogleMapsUrl = selectedDistrict
-    ? createDistrictGoogleMapsUrl(selectedDistrict, selectedDistrictFeature
+    ? createDistrictGoogleMapsUrl(selectedDistrict, districtBounds
         ? {
-            center: getBoundsCenter(getFeatureFocusBounds(selectedDistrictFeature)),
-            zoom: estimateGoogleMapsZoom(getFeatureFocusBounds(selectedDistrictFeature)),
+            center: getBoundsCenter(districtBounds),
+            zoom: estimateGoogleMapsZoom(districtBounds),
           }
         : undefined)
     : null

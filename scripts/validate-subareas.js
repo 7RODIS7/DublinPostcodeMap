@@ -1,7 +1,23 @@
 import fs from 'node:fs'
 import { runnerImport } from 'vite'
 
+const outsideCoast = [
+  ['Lambay south coast', [53.485036, -6.024463]],
+  ['Rush South Beach offshore', [53.514203, -6.100433]],
+  ['Rogerstown tidal flat', [53.49993, -6.13953]],
+  ['Malahide tidal flat', [53.451418, -6.148309]],
+  ['Baldoyle tidal flat', [53.391081, -6.081943]],
+]
+
 const validationCheckpoints = [
+  { name: 'Lambay east', districtId: 'routing-k56', coordinates: [53.487891, -6.007962] },
+  { name: 'Rogerstown Park', districtId: 'routing-k45', coordinates: [53.505499, -6.154166] },
+  { name: 'Portrane', districtId: 'routing-k36', coordinates: [53.507248, -6.115584] },
+  { name: 'Donabate Beach', districtId: 'routing-k36', coordinates: [53.476668, -6.118122] },
+  { name: 'Malahide spit', districtId: 'routing-k36', coordinates: [53.457029, -6.13017] },
+  { name: 'Flood Road', districtId: 'routing-k36', coordinates: [53.465716, -6.188184] },
+  { name: 'North Bull Wall', districtId: 'dublin-3', coordinates: [53.358774, -6.178276] },
+  { name: 'Dalkey coast', districtId: 'routing-a96', coordinates: [53.274303, -6.09304] },
   {
     name: 'Blackrock core',
     districtId: 'routing-a94',
@@ -159,6 +175,12 @@ for (const checkpoint of checkpoints) {
   }
 }
 
+for (const [name, coordinates] of outsideCoast) {
+  if (geojson.features.some(({ geometry }) => pointInGeometry(coordinates, geometry))) {
+    invalid.push(`${name} must remain outside all postal areas`)
+  }
+}
+
 if (invalid.length > 0) {
   console.error('Subarea validation failed:')
   for (const entry of invalid) {
@@ -168,5 +190,5 @@ if (invalid.length > 0) {
 }
 
 console.log(
-  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} seam checkpoints plus ${anchors.length} default and ${overview.length} overview label anchors against ${geojson.features.length} postal areas.`,
+  `Validated ${subareas.length} subareas (${located.length} with coordinates), ${greenPlaces.length} green places and ${validationCheckpoints.length} land and ${outsideCoast.length} offshore checkpoints plus ${anchors.length} default and ${overview.length} overview label anchors against ${geojson.features.length} postal areas.`,
 )

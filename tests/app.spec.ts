@@ -491,6 +491,40 @@ test('saved point deletion asks for confirmation before removing', async ({ page
   await expect(page.getByTestId('saved-points')).not.toContainText('Delete me')
 })
 
+test('coastal coordinate searches distinguish the shore from the estuary', async ({ page }) => {
+  await page.goto('/')
+  for (const [coordinates, area] of [
+    ['53.505499, -6.154166', 'K45'],
+    ['53.507248, -6.115584', 'K36'],
+    ['53.49993, -6.13953', ''],
+  ]) {
+    await page.getByTestId('coordinates-toggle').click()
+    await page.getByTestId('coordinate-search-input').fill(coordinates)
+    await page.getByTestId('coordinate-search-submit').click()
+    const name = page.getByTestId('selected-district-name')
+    if (area) await expect(name).toHaveText(area)
+    else await expect(name).toHaveCount(0)
+  }
+})
+
+test('a click on Lambay keeps K56 focused on the island', async ({ page }) => {
+  await installClipboardStub(page)
+  await page.goto('/?lat=53.487891&lng=-6.007962&z=16')
+  const map = page.locator('.leaflet-container')
+  await expect(map.locator('.leaflet-overlay-pane canvas')).toBeVisible()
+  await map.click()
+  await expect(page.getByTestId('selected-district-name')).toHaveText('K56')
+  await expect(page.getByTestId('selection-google-maps')).toHaveAttribute('href', /center=53\.4906\d*,-6\.0145/)
+  await expect(map.locator('.leaflet-tile[src*="/14/"]').first()).toBeAttached()
+  await map.click({ button: 'right', position: { x: 120, y: 180 } })
+  await page.getByTestId('map-context-copy-view-link').click()
+  const url = await page.evaluate(() => (window as { __copiedText?: string }).__copiedText)
+  const params = new URL(url!).searchParams
+  expect(Number(params.get('lat'))).toBeCloseTo(53.4906, 3)
+  expect(Number(params.get('lng'))).toBeCloseTo(-6.0145, 3)
+  expect(params.get('z')).toBe('14')
+})
+
 test('shared map view links restore the same area and can be copied again', async ({
   page,
 }) => {

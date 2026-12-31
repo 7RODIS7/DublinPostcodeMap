@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -229,12 +230,43 @@ function extractPostalAreaFeatures(kmlText) {
   return uniqueFeatures
 }
 
-async function main() {
-  console.log('Fetching unified Dublin postal area geometry from the open postcode KML...')
-  const routingKeyKml = await fetchPostalAreaKml()
+async function applyCoast(features) {
+  const base = JSON.stringify(Object.fromEntries(features.map(f => [f.properties.sourceId, f.geometry])))
+  if (process.argv.includes('--base-only')) {
+    const file = path.join(repositoryRoot, 'data/derived/postal-base.json')
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, base)
+    console.log(`Saved the pre-coast geometry to ${file}`)
+    return null
+  }
 
-  await mkdir(path.dirname(routingKeyKmlPath), { recursive: true })
-  await writeFile(routingKeyKmlPath, routingKeyKml)
+  const coast = JSON.parse(await readFile(new URL('./postal-coast.json', import.meta.url), 'utf8'))
+  if (createHash('sha256').update(base).digest('hex') !== coast.baseHash) {
+    throw new Error('Postal geometry changed. Review the coastline anchors before refreshing (see README).')
+  }
+
+  // Indices refer to the original exterior. Apply all runs in one pass so a
+  // segment crossing the closing vertex cannot shift the other anchors.
+  for (const { code, part, segments } of coast.rings) {
+    const feature = features.find(f => f.properties.sourceId === code)
+    const { type, coordinates } = feature.geometry
+    const polygon = type === 'Polygon' ? coordinates : coordinates[part]
+    const original = polygon[0].slice(0, -1)
+    const ring = []
+    for (const [i, point] of original.entries()) {
+      const match = segments.find(({ start, end }) =>
+        start <= end ? i >= start && i <= end : i >= start || i <= end)
+      if (!match) ring.push(point)
+      else if (i === match.start) ring.push(...match.points.map(([x, y]) => [x, y, 0]))
+    }
+    polygon[0] = [...ring, ring[0]]
+  }
+  return coast.source
+}
+
+async function main() {
+  const cached = process.argv.includes('--cached')
+  const routingKeyKml = cached ? await readFile(routingKeyKmlPath, 'utf8') : await fetchPostalAreaKml()
 
   const featureMap = extractPostalAreaFeatures(routingKeyKml)
   const missingAreaIds = expectedAreas
@@ -249,6 +281,12 @@ async function main() {
 
   const features = expectedAreas.map((area) => featureMap.get(area.id))
   alignPostalSeams(features)
+  const coastSource = await applyCoast(features)
+  if (!cached) {
+    await mkdir(path.dirname(routingKeyKmlPath), { recursive: true })
+    await writeFile(routingKeyKmlPath, routingKeyKml)
+  }
+  if (!coastSource) return
 
   await mkdir(path.dirname(geoJsonOutputPath), { recursive: true })
   await writeFile(
@@ -260,6 +298,7 @@ async function main() {
         generatedAt: new Date().toISOString(),
         sources: [
           'Open Dublin postcode map (KML export)',
+          coastSource,
           'Curated normalization to Dublin D districts and Dublin-area A/K postal zones',
         ],
         features,
